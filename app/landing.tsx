@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, CarFront, Headset, MapPin, Menu, Quote, Star, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CarFront, Headset, MapPin, Menu, Pause, Play, Quote, Star, Users } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { Booking, initialTransfer, labels, Modal, QuickBooking, TransferRoutes, whatsappHref, type BookingDraft, type Transfer } from "./booking";
 import { airportTransferBenefits, airportTransferCopy, categories, company, faq, fleet, profile, reviews, seo, services, translate, type Category, type Copy, type Language } from "./data";
@@ -72,10 +72,63 @@ function Header({language, onLanguage}: {language: Language; onLanguage: (value:
   </header>;
 }
 
+function HeroBackdrop({language}: {language: Language}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [ready, setReady] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let inView = false;
+
+    function syncPlayback() {
+      if (!video) return;
+      if (!inView || paused || reducedMotion.matches || document.hidden) {
+        video.pause();
+        return;
+      }
+      if (document.readyState !== "complete") return;
+      if (!video.hasAttribute("src")) video.src = "/images/bali-hero.mp4";
+      if (video.paused) void video.play().catch(() => {});
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncPlayback();
+    });
+    observer.observe(video);
+    window.addEventListener("load", syncPlayback);
+    document.addEventListener("visibilitychange", syncPlayback);
+    reducedMotion.addEventListener("change", syncPlayback);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("load", syncPlayback);
+      document.removeEventListener("visibilitychange", syncPlayback);
+      reducedMotion.removeEventListener("change", syncPlayback);
+    };
+  }, [paused]);
+
+  const label = translate(language, paused
+    ? ["Play background video", "Putar video latar"]
+    : ["Pause background video", "Jeda video latar"]);
+  return <>
+    <div className="backdrop" aria-hidden="true">
+      <Photo name="bali-coast" eager />
+      <video ref={videoRef} className="hero-video" width={1920} height={1080} muted loop playsInline preload="none"
+        data-ready={ready} onPlaying={() => setReady(true)} onError={() => setReady(false)} />
+    </div>
+    {ready && <button className="icon hero-video-toggle" type="button" aria-label={label} onClick={() => setPaused(value => !value)}>
+      {paused ? <Play size={17} aria-hidden /> : <Pause size={17} aria-hidden />}
+    </button>}
+  </>;
+}
+
 function Hero({language, onContinue}: {language: Language; onContinue: (transfer: Partial<Transfer>) => void}) {
   const t = (copy: Copy) => translate(language, copy);
   return <section id="home" className="hero photo-section">
-    <div className="backdrop"><Photo name="bali-coast" eager /></div>
+    <HeroBackdrop language={language} />
     <div className="container hero-inner">
       <div data-reveal>
         <h1>{t(airportTransferCopy.title)}</h1>
@@ -341,6 +394,7 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
         <p><a className="text-link" href="https://unsplash.com/photos/gentle-waves-lap-a-tropical-shore-at-sunset-YBNfRRNGsWg">Karang Boma · Tomi Saputra / Unsplash</a></p>
         <p><a className="text-link" href="https://unsplash.com/photos/an-airport-terminal-with-people-waiting-for-their-luggage-s_a5p-7H5z4">KLIA2 · Precious Nnabuike / Unsplash</a></p>
         <p><a className="text-link" href="https://unsplash.com/photos/a-winding-road-in-the-middle-of-a-forest-hqzyUL3M21k">Ubud · Geio Tischler / Unsplash</a></p>
+        <p><a className="text-link" href="https://www.pexels.com/video/bird-s-eye-view-video-of-beautiful-ocean-during-daytime-5047532/">Bali Coast Video · Ibrahim Bennett / Pexels</a></p>
       </>}
     </Modal>
   </footer>;
