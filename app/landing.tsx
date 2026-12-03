@@ -53,7 +53,7 @@ function Header({language, onLanguage}: {language: Language; onLanguage: (value:
         {navigation.map(({label, href}) => <a key={href} href={href}>{t(label)}</a>)}
       </nav>
       <div className="header-actions">
-        <WhatsAppLink className="button primary desktop-cta">{t(labels.whatsapp)}</WhatsAppLink>
+        <WhatsAppLink className="button primary desktop-cta">{t(labels.findDestination)}</WhatsAppLink>
         <button className="button language-toggle" type="button" lang={language === "en" ? "id" : "en"} aria-label={language === "en" ? "Pilih Bahasa Indonesia" : "Switch to English"} onClick={() => onLanguage(language === "en" ? "id" : "en")}>{language === "en" ? "ID" : "EN"}</button>
         <button className="icon menu" aria-label={t(["Open menu", "Buka menu"])} aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}><Menu size={22} /></button>
       </div>
@@ -61,7 +61,7 @@ function Header({language, onLanguage}: {language: Language; onLanguage: (value:
     <Modal label={t(["Navigation menu", "Menu navigasi"])} dialogRef={drawer} closeLabel={t(labels.close)}>
       <nav aria-label={t(["Mobile navigation", "Navigasi seluler"])} className="drawer-nav">
         {navigation.map(({label, href}) => <a key={href} href={href} onClick={() => drawer.current?.close()}>{t(label)}</a>)}
-        <WhatsAppLink onClick={() => drawer.current?.close()}>{t(labels.whatsapp)}</WhatsAppLink>
+        <WhatsAppLink onClick={() => drawer.current?.close()}>{t(labels.findDestination)}</WhatsAppLink>
       </nav>
     </Modal>
   </header>;
@@ -146,8 +146,8 @@ function Experiences({language, category, onCategory}: {language: Language; cate
           <Photo name={item.photo!} sizes="(max-width: 639px) min(82vw, 360px), (max-width: 1023px) min(42vw, 360px), clamp(280px, 25.7vw, 380px)" />
           <div className="card-body"><h3>{t(item.title)}</h3><p className="service-subtitle">{t(item.subtitle)}</p>
             <div className="card-actions">
-              <button type="button" className="text-link" onClick={() => {setSelected(item); detail.current?.showModal();}}>{t(["View Details", "Lihat Detail"])}<span className="sr-only"> · {t(item.title)}</span></button>
-              <WhatsAppLink className="button secondary" service={t(item.title)}>{t(labels.whatsapp)}<span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
+              <WhatsAppLink className="text-link" service={t(item.title)}><small>{t(labels.quote)}</small><span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
+              <button type="button" className="button secondary" onClick={() => {setSelected(item); detail.current?.showModal();}}>{t(["View Details", "Lihat Detail"])}<span className="sr-only"> · {t(item.title)}</span></button>
             </div>
           </div>
         </article>)}
@@ -155,7 +155,7 @@ function Experiences({language, category, onCategory}: {language: Language; cate
     </div>
     <div className="container" data-reveal>
       <div className="carousel-controls">
-        <WhatsAppLink className="text-link">{t(labels.whatsapp)}</WhatsAppLink>
+        <WhatsAppLink className="text-link">{t(labels.book)}</WhatsAppLink>
         <div className="arrows">
           <button className="icon" aria-label={t(["Previous service", "Layanan sebelumnya"])} disabled={carousel.start} onClick={() => move(-1)}><ArrowLeft size={19} /></button>
           <button className="icon filled" aria-label={t(["Next service", "Layanan berikutnya"])} disabled={carousel.end} onClick={() => move(1)}><ArrowRight size={19} /></button>
@@ -165,11 +165,11 @@ function Experiences({language, category, onCategory}: {language: Language; cate
     </div>
     <Modal label={t(["Service details", "Detail layanan"])} dialogRef={detail} closeLabel={t(labels.close)}>{selected && <>
       <h2>{t(selected.title)}</h2><p>{t(selected.description)}</p>
-      <WhatsAppLink className="button primary" service={t(selected.title)} onClick={() => detail.current?.close()}>{t(labels.whatsapp)}</WhatsAppLink>
+      <WhatsAppLink className="button primary" service={t(selected.title)} onClick={() => detail.current?.close()}>{t(labels.quote)}</WhatsAppLink>
       {selected.id === "airport-transfer" && <WhatsAppLink className="text-link" service={t(["airport drop-off at Ngurah Rai", "pengantaran ke Bandara Ngurah Rai"])} onClick={() => detail.current?.close()}>{t(["Request an Airport Drop-off", "Minta Pengantaran ke Bandara"])}</WhatsAppLink>}
       {selected.id === "vip-concierge" && services.filter(item => !item.photo).map(item => <div className="concierge-detail" key={item.id}>
         <h3>{t(item.title)}</h3><p>{t(item.description)}</p>
-        <WhatsAppLink className="text-link" service={t(item.title)} onClick={() => detail.current?.close()}>{t(labels.whatsapp)}<span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
+        <WhatsAppLink className="text-link" service={t(item.title)} onClick={() => detail.current?.close()}>{t(labels.quote)}<span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
       </div>)}
     </>}</Modal>
   </section>;
@@ -315,14 +315,15 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
         {language === "id" && <p>{company.originalTagline}</p>}
         <a className="text-link" href={company.website}>tourismaindofranc.com</a>
         <div className="detail-links">
-          <WhatsAppLink className="button primary" onClick={() => dialog.current?.close()}>{t(labels.whatsapp)}</WhatsAppLink>
+          <WhatsAppLink className="button primary" onClick={() => dialog.current?.close()}>{t(["Book Now", "Pesan Sekarang"])}</WhatsAppLink>
           <button className="text-link" type="button" onClick={() => setDetail("fleet")}>{t(["Explore Our Fleet", "Lihat Armada"])}</button>
+          <WhatsAppLink className="text-link" onClick={() => dialog.current?.close()}>{t(["Contact Us", "Hubungi Kami"])}</WhatsAppLink>
         </div>
       </>}
       {detail === "fleet" && <>
         <p>{t(["Vehicle preferences are subject to confirmation. Share your passenger and luggage counts for a recommendation and quote.", "Pilihan kendaraan perlu dikonfirmasi. Informasikan jumlah penumpang dan koper untuk mendapatkan rekomendasi dan penawaran."])}</p>
         <ul className="detail-list">{Object.entries(fleet).map(([id, name]) => <li key={id}>{id === "luggage-van" ? t(["Luggage Van", "Kendaraan Bagasi"]) : name}</li>)}</ul>
-        <WhatsAppLink className="button primary" onClick={() => dialog.current?.close()}>{t(labels.whatsapp)}</WhatsAppLink>
+        <WhatsAppLink className="button primary" onClick={() => dialog.current?.close()}>{t(labels.book)}</WhatsAppLink>
       </>}
       {detail === "credits" && <>
         <p>{t(["Illustrative photographs from Wikimedia Commons and Unsplash. Images were resized and converted to WebP.", "Foto ilustrasi dari Wikimedia Commons dan Unsplash. Ukuran foto disesuaikan dan formatnya diubah ke WebP."])}</p>

@@ -27,7 +27,8 @@ export const labels = {
   vehicle: ["Vehicle", "Kendaraan"],
   flight: ["Flight Number", "Nomor Penerbangan"],
   passengers: ["Passengers", "Penumpang"],
-  whatsapp: ["Chat on WhatsApp", "Chat via WhatsApp"],
+  book: ["Book Your Transfer", "Pesan Transfer"],
+  findDestination: ["Find Your Destination", "Temukan Destinasi Anda"],
   quote: ["Request a Quote", "Minta Penawaran"],
   close: ["Close", "Tutup"],
 } satisfies Record<string, Copy>;
@@ -97,7 +98,7 @@ export function QuickBooking({language, onContinue}: {language: Language; onCont
     <Field label={t(["Name", "Nama"])} icon={<User size={16} />}><input name="name" autoComplete="name" maxLength={100} value={name} onChange={event => setName(event.target.value)} /></Field>
     <ArrivalDate t={t} value={date} onChange={setDate} name="date" required={false} />
     <VehicleSelect t={t} value={vehicle} onChange={setVehicle} />
-    <button className="button primary" type="submit">{t(labels.whatsapp)}</button>
+    <button className="button primary" type="submit">{t(labels.findDestination)}</button>
   </form>;
 }
 
