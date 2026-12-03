@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, CarFront, Headset, MapPin, Menu, Pause, Play, Quote, Star, Users } from "lucide-react";
-import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Booking, initialTransfer, labels, Modal, QuickBooking, TransferRoutes, whatsappHref, type BookingDraft, type Transfer } from "./booking";
-import { airportTransferBenefits, airportTransferCopy, categories, company, faq, fleet, profile, reviews, seo, services, translate, type Category, type Copy, type Language } from "./data";
+import { airportTransferBenefits, airportTransferCopy, arrivalServiceCopy, categories, company, faq, fleet, profile, reviews, seo, services, translate, travelerCopy, travelerOrigins, type Category, type Copy, type Language } from "./data";
 import { fixedPriceVehicles, formatIdr, meetAndGreet, startingPrice } from "./transfer-pricing";
 
 function airportStartingCopy(language: Language) {
@@ -30,7 +30,7 @@ function WhatsAppLink({service, onClick, ...props}: Omit<ComponentProps<"a">, "h
 }
 
 function Photo({name, alt = "", sizes = "100vw", eager = false}: {name: string; alt?: string; sizes?: string; eager?: boolean}) {
-  return <Image src={`/images/${name}.webp`} alt={alt} fill sizes={sizes} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} />;
+  return <Image src={`/images/${name}.webp`} alt={alt} fill sizes={sizes} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} draggable={false} />;
 }
 
 function Header({language, onLanguage}: {language: Language; onLanguage: (value: Language) => void}) {
@@ -76,6 +76,7 @@ function HeroBackdrop({language}: {language: Language}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [motionEnabled, setMotionEnabled] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -122,6 +123,11 @@ function HeroBackdrop({language}: {language: Language}) {
     {ready && <button className="icon hero-video-toggle" type="button" aria-label={label} onClick={() => setPaused(value => !value)}>
       {paused ? <Play size={17} aria-hidden /> : <Pause size={17} aria-hidden />}
     </button>}
+    <button className="button secondary hero-motion-toggle" type="button" aria-pressed={motionEnabled} onClick={() => {
+      const enabled = !motionEnabled;
+      document.documentElement.toggleAttribute("data-motion-enabled", enabled);
+      setMotionEnabled(enabled);
+    }}>{translate(language, motionEnabled ? ["Disable Animations", "Matikan Animasi"] : ["Enable Animations", "Aktifkan Animasi"])}</button>
   </>;
 }
 
@@ -130,20 +136,65 @@ function Hero({language, onContinue}: {language: Language; onContinue: (transfer
   return <section id="home" className="hero photo-section">
     <HeroBackdrop language={language} />
     <div className="container hero-inner">
-      <div data-reveal>
-        <h1>{t(airportTransferCopy.title)}</h1>
-        <p>{airportStartingCopy(language)} · {t(meetAndGreet.label)}<br />{t(airportTransferCopy.comfort)}</p>
+      <div className="hero-copy" data-reveal>
+        <h1><span>{t(["One World, One Bali,", "Satu Dunia, Satu Bali,"])}</span><br /><span>{t(["One Service", "Satu Layanan"])}</span></h1>
+        <p className="hero-values">{t(airportTransferCopy.comfort)}</p>
+        <p className="hero-invitation">
+          <strong>{t(["We Are Waiting For You.", "Kami Menanti Anda."])}</strong>
+          <span>{t(["Beyond Transport, We Create Journeys.", "Lebih dari Transportasi, Kami Merancang Perjalanan."])}</span>
+        </p>
       </div>
       <div className="hero-booking" data-reveal><QuickBooking language={language} onContinue={onContinue} /></div>
     </div>
   </section>;
 }
 
-function Experiences({language, category, onCategory}: {language: Language; category: Category; onCategory: (category: Category) => void}) {
-  const t = (copy: Copy) => translate(language, copy);
-  const items = services.filter(item => item.photo && (category === "all" || item.categories.includes(category)));
+function carouselStep(element: HTMLElement) {
+  const first = element.children[0] as HTMLElement | undefined;
+  const second = element.children[1] as HTMLElement | undefined;
+  return first && second ? second.offsetLeft - first.offsetLeft : 0;
+}
+
+function carouselMotion(): ScrollBehavior {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    && !document.documentElement.hasAttribute("data-motion-enabled");
+  return reduced ? "instant" : "smooth";
+}
+
+function observeReveals(elements: Iterable<Element>) {
+  if (!("IntersectionObserver" in window)) return;
+  const enter = new IntersectionObserver(entries => {
+    for (const {isIntersecting, target, boundingClientRect, rootBounds} of entries) {
+      if (!isIntersecting || target.hasAttribute("data-in-view")) continue;
+      if (rootBounds && boundingClientRect.top < rootBounds.top) target.setAttribute("data-from-top", "");
+      target.setAttribute("data-in-view", "");
+    }
+  });
+  const reset = new IntersectionObserver(entries => {
+    for (const {isIntersecting, target} of entries) {
+      if (isIntersecting) continue;
+      target.removeAttribute("data-in-view");
+      target.removeAttribute("data-from-top");
+    }
+  }, {rootMargin: "110px"});
+
+  for (const element of elements) {
+    enter.observe(element);
+    reset.observe(element);
+  }
+  return () => {
+    enter.disconnect();
+    reset.disconnect();
+  };
+}
+
+function Experiences({category, onCategory}: {category: Category; onCategory: (category: Category) => void}) {
+  const items = services.filter(item => category === "all" || item.categories.includes(category));
   const track = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDialogElement>(null);
+  const drag = useRef<{pointer: number; x: number; offset: number; active: boolean; lastX: number; lastTime: number; velocity: number} | null>(null);
+  const dragged = useRef(false);
+  const glideFrame = useRef<number | null>(null);
   const [selected, setSelected] = useState<typeof services[number] | null>(null);
   const [carousel, setCarousel] = useState({start: true, end: false, position: 1});
 
@@ -156,9 +207,7 @@ function Experiences({language, category, onCategory}: {language: Language; cate
       if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        const first = element.children[0] as HTMLElement | undefined;
-        const second = element.children[1] as HTMLElement | undefined;
-        const step = first && second ? second.offsetLeft - first.offsetLeft : 1;
+        const step = carouselStep(element) || 1;
         const offset = element.scrollLeft;
         const start = offset <= 2;
         const end = offset + element.clientWidth >= element.scrollWidth - 2;
@@ -173,39 +222,127 @@ function Experiences({language, category, onCategory}: {language: Language; cate
     const resizeObserver = new ResizeObserver(scheduleUpdate);
     resizeObserver.observe(element);
     element.addEventListener("scroll", scheduleUpdate, {passive: true});
+    const stopReveals = observeReveals(element.querySelectorAll(".experience-card"));
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
+      if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current);
+      glideFrame.current = null;
+      drag.current = null;
+      element.removeAttribute("data-gliding");
+      element.removeAttribute("data-dragging");
       resizeObserver.disconnect();
       element.removeEventListener("scroll", scheduleUpdate);
+      stopReveals?.();
     };
   }, [category, items.length]);
 
-  function move(direction: number) {
-    const element = track.current;
-    if (!element || element.children.length < 2) return;
-    const step = (element.children[1] as HTMLElement).offsetLeft - (element.children[0] as HTMLElement).offsetLeft;
-    element.scrollBy({left: direction * step, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+  function stopGlide(element: HTMLElement) {
+    if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current);
+    glideFrame.current = null;
+    element.removeAttribute("data-gliding");
   }
 
-  return <section id="services" className="experiences" tabIndex={-1} aria-labelledby="experience-heading">
+  function move(direction: number) {
+    const element = track.current;
+    if (!element) return;
+    stopGlide(element);
+    element.scrollBy({left: direction * carouselStep(element), behavior: carouselMotion()});
+  }
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    dragged.current = false;
+    const element = event.currentTarget;
+    stopGlide(element);
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    if (element.scrollWidth <= element.clientWidth) return;
+    drag.current = {pointer: event.pointerId, x: event.clientX, offset: element.scrollLeft, active: false,
+      lastX: event.clientX, lastTime: event.timeStamp, velocity: 0};
+  }
+
+  function dragCarousel(event: PointerEvent<HTMLDivElement>) {
+    const state = drag.current;
+    if (!state || state.pointer !== event.pointerId) return;
+    const elapsed = Math.max(1, event.timeStamp - state.lastTime);
+    const speed = (state.lastX - event.clientX) / elapsed;
+    state.velocity = elapsed > 90 ? speed : state.velocity * .35 + speed * .65;
+    state.lastTime = event.timeStamp;
+    state.lastX = event.clientX;
+    const distance = state.x - event.clientX;
+    const element = event.currentTarget;
+    if (!state.active) {
+      if (Math.abs(distance) < 7) return;
+      state.active = true;
+      dragged.current = true;
+      element.setAttribute("data-dragging", "");
+      element.setPointerCapture(event.pointerId);
+    }
+    element.scrollLeft = state.offset + distance;
+    event.preventDefault();
+  }
+
+  function finishDrag(event: PointerEvent<HTMLDivElement>) {
+    const state = drag.current;
+    if (!state || state.pointer !== event.pointerId) return;
+    drag.current = null;
+    if (!state.active) return;
+    const element = event.currentTarget;
+    const step = carouselStep(element);
+    const current = element.scrollLeft;
+    const motion = carouselMotion();
+    const velocity = event.type === "pointerup" && event.timeStamp - state.lastTime < 90 ? state.velocity : 0;
+    const momentum = motion === "smooth" ? Math.max(-step * 2, Math.min(step * 2, velocity * 240)) : 0;
+    const startIndex = step ? Math.round(state.offset / step) : 0;
+    let targetIndex = step ? Math.round((current + momentum) / step) : 0;
+    const dragDistance = current - state.offset;
+    if (motion === "instant" && targetIndex === startIndex && Math.abs(dragDistance) >= 35) targetIndex += Math.sign(dragDistance);
+    const target = Math.max(0, Math.min(element.scrollWidth - element.clientWidth, targetIndex * step));
+    const distance = target - current;
+    if (Math.abs(distance) < 1 || motion === "instant") {
+      element.scrollTo({left: target, behavior: "instant"});
+      element.removeAttribute("data-dragging");
+      return;
+    }
+    element.setAttribute("data-gliding", "");
+    element.removeAttribute("data-dragging");
+    const duration = Math.min(750, 270 + Math.abs(distance) * .65);
+    const started = performance.now();
+    function glide(now: number) {
+      const progress = Math.min(1, (now - started) / duration);
+      element.scrollLeft = current + distance * (1 - (1 - progress) ** 3);
+      if (progress < 1) glideFrame.current = requestAnimationFrame(glide);
+      else stopGlide(element);
+    }
+    glideFrame.current = requestAnimationFrame(glide);
+  }
+
+  return <section id="services" className="experiences" lang="en" tabIndex={-1} aria-labelledby="experience-heading">
     <div className="container" data-reveal>
-      <div className="section-line"><h2 id="experience-heading">{t(["Explore Our Services", "Jelajahi Layanan Kami"])}</h2><p>{t(["Find the right ride for every journey in Bali.", "Temukan kendaraan yang sesuai untuk setiap perjalanan Anda di Bali."])}</p></div>
-      <div className="chips" aria-label={t(["Service categories", "Kategori layanan"])}>
-        {(Object.keys(categories) as Category[]).map(value => <button className="chip" type="button" aria-pressed={category === value} key={value} onClick={() => onCategory(value)}>{t(categories[value])}</button>)}
+      <div className="section-line"><h2 id="experience-heading">Explore Our Services</h2><p>Find the right ride for every journey in Bali.</p></div>
+      <div className="chips" aria-label="Service categories">
+        {(Object.keys(categories) as Category[]).map(value => <button className="chip" type="button" aria-pressed={category === value} key={value} onClick={() => onCategory(value)}>{value === "driver" ? "Hourly Charter" : categories[value][0]}</button>)}
       </div>
     </div>
-    <div data-reveal>
-      <div className="carousel" ref={track} tabIndex={0} role="region" aria-label={t(["Service carousel", "Carousel layanan"])} onKeyDown={event => {
+    <div>
+      <div className="carousel" ref={track} tabIndex={0} role="region" aria-label="Service carousel"
+        onPointerDown={startDrag} onPointerMove={dragCarousel} onPointerUp={finishDrag}
+        onPointerCancel={finishDrag} onLostPointerCapture={finishDrag} onWheel={event => stopGlide(event.currentTarget)}
+        onPointerLeave={event => {if (!drag.current?.active) finishDrag(event);}}
+        onDragStart={event => event.preventDefault()} onClickCapture={event => {
+          if (!dragged.current || event.detail === 0) return;
+          dragged.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }} onKeyDown={event => {
         if (event.target !== event.currentTarget || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
         event.preventDefault();
         move(event.key === "ArrowLeft" ? -1 : 1);
       }}>
         {items.map(item => <article className="experience-card" key={item.id}>
-          <Photo name={item.photo!} sizes="(max-width: 639px) min(82vw, 360px), (max-width: 1023px) min(42vw, 360px), clamp(280px, 25.7vw, 380px)" />
-          <div className="card-body"><h3>{t(item.title)}</h3><p className="service-subtitle">{t(item.subtitle)}</p>
+          <Photo name={item.photo} sizes="(max-width: 639px) min(82vw, 360px), (max-width: 1023px) min(42vw, 360px), clamp(280px, 25.7vw, 380px)" />
+          <div className="card-body"><h3>{item.title}</h3><p className="service-subtitle">{item.subtitle}</p>
             <div className="card-actions">
-              <WhatsAppLink className="text-link" service={t(item.title)}><small>{item.id === "airport-transfer" ? t(["From", "Mulai"]) + " " + formatIdr(startingPrice("avanza"), language) : item.id === "meet-greet" ? t(["Included", "Termasuk"]) : t(labels.quote)}</small><span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
-              <button type="button" className="button secondary" onClick={() => {setSelected(item); detail.current?.showModal();}}>{t(["View Details", "Lihat Detail"])}<span className="sr-only"> · {t(item.title)}</span></button>
+              <WhatsAppLink className="text-link" service={item.title}><small>{item.id === "airport-transfer" ? "From " + formatIdr(startingPrice("avanza"), "en") : labels.quote[0]}</small><span className="sr-only"> · {item.title}</span></WhatsAppLink>
+              <button type="button" className="button secondary" onClick={() => {setSelected(item); detail.current?.showModal();}}>View Details<span className="sr-only"> · {item.title}</span></button>
             </div>
           </div>
         </article>)}
@@ -213,26 +350,23 @@ function Experiences({language, category, onCategory}: {language: Language; cate
     </div>
     <div className="container" data-reveal>
       <div className="carousel-controls">
-        <WhatsAppLink className="text-link">{t(labels.book)}</WhatsAppLink>
+        <WhatsAppLink className="text-link">{labels.book[0]}</WhatsAppLink>
         <div className="arrows">
-          <button className="icon" aria-label={t(["Previous service", "Layanan sebelumnya"])} disabled={carousel.start} onClick={() => move(-1)}><ArrowLeft size={19} /></button>
-          <button className="icon filled" aria-label={t(["Next service", "Layanan berikutnya"])} disabled={carousel.end} onClick={() => move(1)}><ArrowRight size={19} /></button>
+          <button className="icon" aria-label="Previous service" disabled={carousel.start} onClick={() => move(-1)}><ArrowLeft size={19} /></button>
+          <button className="icon filled" aria-label="Next service" disabled={carousel.end} onClick={() => move(1)}><ArrowRight size={19} /></button>
         </div>
-        <p className="sr-only" aria-live="polite">{t(["Service", "Layanan"])} {carousel.position} / {items.length}</p>
+        <p className="sr-only" aria-live="polite">Service {carousel.position} / {items.length}</p>
       </div>
     </div>
-    <Modal label={t(["Service details", "Detail layanan"])} dialogRef={detail} closeLabel={t(labels.close)}>{selected && <>
-      <h2>{t(selected.title)}</h2><p>{t(selected.description)}</p>
+    <Modal label="Service details" dialogRef={detail} closeLabel={labels.close[0]}>{selected && <>
+      <h2>{selected.title}</h2><p>{selected.description}</p>
       {selected.id === "airport-transfer" && <>
-        <p>{airportStartingCopy(language)} · {t(meetAndGreet.label)}</p>
-        <ul className="detail-list">{airportTransferBenefits.map(benefit => <li key={benefit[0]}>{t(benefit)}</li>)}</ul>
+        <p>{airportStartingCopy("en")} · {meetAndGreet.label[0]}</p>
+        <ul className="detail-list">{airportTransferBenefits.map(([benefit]) => <li key={benefit}>{benefit}</li>)}</ul>
       </>}
-      <WhatsAppLink className="button primary" service={t(selected.title)} onClick={() => detail.current?.close()}>{t(labels.quote)}</WhatsAppLink>
-      {selected.id === "airport-transfer" && <WhatsAppLink className="text-link" service={t(["airport drop-off at Ngurah Rai", "pengantaran ke Bandara Ngurah Rai"])} onClick={() => detail.current?.close()}>{t(["Request an Airport Drop-off", "Minta Pengantaran ke Bandara"])}</WhatsAppLink>}
-      {selected.id === "vip-concierge" && services.filter(item => !item.photo).map(item => <div className="concierge-detail" key={item.id}>
-        <h3>{t(item.title)}</h3><p>{t(item.description)}</p>
-        <WhatsAppLink className="text-link" service={t(item.title)} onClick={() => detail.current?.close()}>{t(labels.quote)}<span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
-      </div>)}
+      {selected.id === "luxury-vehicle" && <ul className="detail-list">{fixedPriceVehicles.map(id => <li key={id}>{fleet[id]}</li>)}</ul>}
+      <WhatsAppLink className="button primary" service={selected.title} onClick={() => detail.current?.close()}>{labels.quote[0]}</WhatsAppLink>
+      {selected.id === "airport-transfer" && <WhatsAppLink className="text-link" service="airport drop-off at Ngurah Rai" onClick={() => detail.current?.close()}>Request an Airport Drop-off</WhatsAppLink>}
     </>}</Modal>
   </section>;
 }
@@ -244,7 +378,7 @@ function AirportTransfer({language, transfer, onChange, draftRef}: {language: La
     <div className="container flight-inner">
       <div className="section-center flight-heading" data-reveal>
         <h2>{t(["Private Airport Transfers Across Bali", "Transfer Bandara Privat ke Seluruh Bali"])}</h2>
-        <p>{t(airportTransferCopy.welcome)}<br />{t(airportTransferCopy.fixedPricing)} · {t(airportTransferCopy.includedCosts)}</p>
+        <p>{t(airportTransferCopy.welcome)}<br />{t(airportTransferCopy.fixedPricing)} · {t(airportTransferCopy.includedCosts)}<br />{t(arrivalServiceCopy.heading)} · {t(arrivalServiceCopy.currency)}<br />{t(arrivalServiceCopy.payment)}</p>
       </div>
       <div className="flight-grid">
         <div className="flight-booking"><Booking language={language} transfer={transfer} onChange={onChange} draftRef={draftRef} /></div>
@@ -258,22 +392,41 @@ function AirportTransfer({language, transfer, onChange, draftRef}: {language: La
 }
 
 const features = [
-  {title: ["Personalized Meet & Greet", "Penyambutan Personal"], body: airportTransferBenefits[0], icon: Users, photo: "why-meet-greet"},
-  {title: ["Comfortable Vehicles", "Kendaraan Nyaman"], body: airportTransferBenefits[4], icon: CarFront},
-  {title: ["Professional Drivers", "Pengemudi Profesional"], body: airportTransferBenefits[3], icon: Headset},
+  {title: arrivalServiceCopy.heading, body: arrivalServiceCopy.meeting, detail: arrivalServiceCopy.extras, icon: Users, photo: "why-meet-greet"},
+  {title: ["Comfortable Vehicles", "Kendaraan Nyaman"], body: ["Clean, fresh, well-maintained vehicles for solo travelers, families, and groups.", "Kendaraan bersih, segar, dan terawat untuk wisatawan solo, keluarga, dan rombongan."], icon: CarFront},
+  {title: ["Professional Drivers", "Pengemudi Profesional"], body: travelerCopy.languages, detail: ["24/7 WhatsApp support.", "Dukungan WhatsApp 24/7."], icon: Headset},
   {title: ["Flexible Journeys", "Perjalanan Fleksibel"], body: ["Arrange transfers and private trips around your plans.", "Atur transfer dan wisata privat sesuai rencana Anda."], icon: MapPin, photo: "why-flexible-journeys"},
-] satisfies {title: Copy; body: Copy; icon: typeof MapPin; photo?: string}[];
+] satisfies {title: Copy; body: Copy; icon: typeof MapPin; photo?: string; detail?: Copy}[];
 
 function Benefits({language}: {language: Language}) {
   const t = (copy: Copy) => translate(language, copy);
   return <section className="container benefits" id="about">
     <div className="section-center" data-reveal><h2>{t(["Why Choose Tourisma Indofranc?", "Mengapa Memilih Tourisma Indofranc?"])}</h2></div>
-    <div className="bento">{features.map(({title, body, icon: Icon, photo}) => <div className={photo ? "feature-wide" : "feature-narrow"} key={title[0]} data-reveal>
+    <div className="bento">{features.map(({title, body, icon: Icon, photo, detail}) => <div className={photo ? "feature-wide" : "feature-narrow"} key={title[0]} data-reveal>
       <article className="feature">
         {photo && <div className="feature-image"><Photo name={photo} sizes="(max-width: 639px) 90vw, (max-width: 1023px) 43vw, min(27vw, 285px)" /></div>}
-        <div className="feature-copy"><span className="feature-icon"><Icon size={21} aria-hidden /></span><h3>{t(title)}</h3><p>{t(body)}</p></div>
+        <div className="feature-copy"><span className="feature-icon"><Icon size={21} aria-hidden /></span><h3>{t(title)}</h3><p>{t(body)}</p>{detail && <p>{t(detail)}</p>}</div>
       </article>
-    </div>)}</div>
+    </div>)}
+      <div className="feature-full" data-reveal><article className="feature feature-compact">
+        <div className="feature-copy"><h3>{t(arrivalServiceCopy.delayHeading)}</h3><p>{t(arrivalServiceCopy.delays)}</p></div>
+      </article></div>
+    </div>
+  </section>;
+}
+
+function WelcomeTheWorld({language}: {language: Language}) {
+  const t = (copy: Copy) => translate(language, copy);
+  return <section id="welcome-the-world" className="container section-center traveler-welcome" aria-labelledby="traveler-welcome-heading" data-reveal>
+    <h2 id="traveler-welcome-heading">{t(travelerCopy.title)}</h2>
+    <p>{t(travelerCopy.welcome)}</p>
+    <ul className="traveler-origins">
+      {travelerOrigins.map(({flag, name}) => <li key={flag}>
+        <Image src={`/flags/${flag}.png`} alt="" width={48} height={48} unoptimized />
+        <span className="sr-only">{t(name)}</span>
+      </li>)}
+    </ul>
+    <p>{t(travelerCopy.preferences)}</p>
   </section>;
 }
 
@@ -311,6 +464,23 @@ function FrequentlyAskedQuestions({language}: {language: Language}) {
         <summary>{t(question)}</summary>
         <p>{t(answer)}</p>
       </details>)}
+    </div>
+  </section>;
+}
+
+function BookingCallout({language}: {language: Language}) {
+  const t = (copy: Copy) => translate(language, copy);
+  const phone = company.whatsapp.replace(/[\s-]/g, "");
+  return <section className="booking-callout" aria-labelledby="booking-callout-title">
+    <div className="container section-center booking-callout-panel" data-reveal>
+      <h2 id="booking-callout-title">{t(["Your Journey Begins With Us.", "Perjalanan Anda Dimulai Bersama Kami."])}</h2>
+      <p>{t(["In Bali, You Are Not Alone.", "Di Bali, Anda Tidak Sendiri."])}</p>
+      <div className="booking-callout-actions">
+        <WhatsAppLink className="button primary">{t(["Book via WhatsApp Now", "Pesan Sekarang via WhatsApp"])}</WhatsAppLink>
+        <a className="button secondary" href={`tel:${phone}`}>{t(["Call", "Telepon"])} {phone}</a>
+      </div>
+      <p>{t(["Limited slots today. Confirm availability with us on WhatsApp.", "Slot hari ini terbatas. Konfirmasi ketersediaannya melalui WhatsApp."])}</p>
+      <p className="booking-callout-tagline">{t(airportTransferCopy.comfort)} · Go Green, Go Elegant</p>
     </div>
   </section>;
 }
@@ -395,6 +565,9 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
         <p><a className="text-link" href="https://unsplash.com/photos/an-airport-terminal-with-people-waiting-for-their-luggage-s_a5p-7H5z4">KLIA2 · Precious Nnabuike / Unsplash</a></p>
         <p><a className="text-link" href="https://unsplash.com/photos/a-winding-road-in-the-middle-of-a-forest-hqzyUL3M21k">Ubud · Geio Tischler / Unsplash</a></p>
         <p><a className="text-link" href="https://www.pexels.com/video/bird-s-eye-view-video-of-beautiful-ocean-during-daytime-5047532/">Bali Coast Video · Ibrahim Bennett / Pexels</a></p>
+        <p><a className="text-link" href="https://unsplash.com/photos/passport-and-ticket-ready-for-a-trip-Z0qtgIl25ow">Emergency Ticket · Unsplash</a></p>
+        <p><a className="text-link" href="https://unsplash.com/photos/open-passport-with-colorful-stamps-and-travel-accessories-xzy0G_SsZDU">Visa on Arrival · Unsplash</a></p>
+        <p><a className="text-link" href="https://unsplash.com/photos/airplane-at-airport-gate-with-jet-bridge-attached-B0BwL1EcIIY">VIP Concierge Jet Bridge · Unsplash</a></p>
       </>}
     </Modal>
   </footer>;
@@ -402,16 +575,25 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
 
 function TripContent({language, children, draftRef}: {language: Language; children: ReactNode; draftRef: RefObject<BookingDraft | null>}) {
   const [transfer, setTransfer] = useState(initialTransfer);
-  const getWhatsAppUrl = useContext(WhatsAppContext);
   function changeTransfer(values: Partial<Transfer>) {
     setTransfer(current => ({...current, ...values}));
   }
-  function contactTourisma({name, date, vehicle}: Partial<Transfer>) {
-    changeTransfer({...name && {name}, ...date && {date}, ...vehicle && {vehicle}});
-    window.open(getWhatsAppUrl(undefined, true), "_blank", "noopener,noreferrer");
+  function goToBooking({name, date, vehicle}: Partial<Transfer>) {
+    setTransfer(current => ({
+      ...current,
+      ...(current.trip !== "airport_pickup" && {trip: "airport_pickup" as const, flight: "", time: ""}),
+      ...(name && {name}),
+      ...(date && {date}),
+      ...(vehicle && {vehicle}),
+    }));
+    requestAnimationFrame(() => {
+      const booking = document.getElementById("booking");
+      booking?.scrollIntoView();
+      booking?.querySelector<HTMLSelectElement>('select[name="destination"]')?.focus({preventScroll: true});
+    });
   }
   return <>
-    <Hero language={language} onContinue={contactTourisma} />
+    <Hero language={language} onContinue={goToBooking} />
     {children}
     <AirportTransfer language={language} transfer={transfer} onChange={changeTransfer} draftRef={draftRef} />
   </>;
@@ -421,8 +603,8 @@ export default function LandingPage({initialLanguage}: {initialLanguage: Languag
   const [language, setLanguage] = useState(initialLanguage);
   const [category, setCategory] = useState<Category>("all");
   const draftRef = useRef<BookingDraft>(null);
-  function getWhatsAppUrl(service?: string, fromHero?: boolean) {
-    return draftRef.current?.(service, fromHero) ?? whatsappHref(language, [], service);
+  function getWhatsAppUrl(service?: string) {
+    return draftRef.current?.(service) ?? whatsappHref(language, [], service);
   }
   function changeLanguage(value: Language) {
     const url = new URL(window.location.href);
@@ -436,27 +618,19 @@ export default function LandingPage({initialLanguage}: {initialLanguage: Languag
     document.title = seo[language].title;
     document.querySelector('meta[name="description"]')?.setAttribute("content", seo[language].description);
   }, [language]);
-  useEffect(() => {
-    if (!("IntersectionObserver" in window)) return;
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(({target, isIntersecting, intersectionRatio}) => {
-        if (!isIntersecting) target.removeAttribute("data-in-view");
-        else if (intersectionRatio >= .4) target.setAttribute("data-in-view", "");
-      });
-    }, {threshold: [0, .4]});
-    document.querySelectorAll("[data-reveal]").forEach(element => observer.observe(element));
-    return () => observer.disconnect();
-  }, []);
+  useEffect(() => observeReveals(document.querySelectorAll("[data-reveal]")), []);
 
   return <WhatsAppContext value={getWhatsAppUrl}>
     <Header language={language} onLanguage={changeLanguage} />
     <main id="main" lang={language}>
       <TripContent language={language} draftRef={draftRef}>
-        <Experiences language={language} category={category} onCategory={setCategory} />
+        <Experiences category={category} onCategory={setCategory} />
       </TripContent>
       <Benefits language={language} />
+      <WelcomeTheWorld language={language} />
       <Reviews language={language} />
       <FrequentlyAskedQuestions language={language} />
+      <BookingCallout language={language} />
     </main>
     <Footer language={language} onCategory={setCategory} />
   </WhatsAppContext>;

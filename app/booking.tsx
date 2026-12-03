@@ -2,7 +2,8 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { ArrowRight, CalendarDays, CarFront, ChevronDown, MapPin, Search, User, Users, X } from "lucide-react";
-import { airportTransferCopy, baliNow, company, fleet, routes, translate, type Copy, type Language } from "./data";
+import { airportTransferCopy, arrivalServiceCopy, baliNow, company, fleet, routes, translate, type Copy, type Language } from "./data";
+import { exchangeRateRefreshMs, formatUsd, type ExchangeRate } from "./exchange-rate";
 import { addOns, charterBaseHours, findZone, fixedPriceVehicles, formatIdr, meetAndGreet, passengerVehicleCapacity, quoteOnlyDestinations, startingPrice, tripPrice, zones, type FixedPriceVehicle, type TripType } from "./transfer-pricing";
 
 function Field({label, icon, children}: {label: string; icon?: ReactNode; children: ReactNode}) {
@@ -64,7 +65,7 @@ function Select({label, icon, value, onChange, children, name, required = true}:
 }
 
 function DestinationSelect({t, value, onChange}: {t: T; value: string; onChange: (value: string) => void}) {
-  return <Select label={t(["Hotel or villa area", "Area hotel atau vila"])} icon={<MapPin size={16} />} value={value} onChange={onChange}>
+  return <Select name="destination" label={t(["Hotel or villa area", "Area hotel atau vila"])} icon={<MapPin size={16} />} value={value} onChange={onChange}>
     <option value="">{t(["Select a destination", "Pilih destinasi"])}</option>
     {zones.map(zone => <optgroup key={zone.id} label={t(["Zone", "Zona"]) + " " + zone.id}>
       {zone.destinations.map(place => <option key={place}>{place}</option>)}
@@ -210,10 +211,45 @@ const qtyLabels = {
   pax: ["person", "orang"],
 } satisfies Record<string, Copy>;
 
-export type BookingDraft = (service?: string, fromHero?: boolean) => string;
+export type BookingDraft = (service?: string) => string;
 
 function formValue(form: FormData | undefined, name: string) {
   return String(form?.get(name) ?? "").trim();
+}
+
+type DisplayCurrency = "IDR" | "USD";
+
+function CurrencyPicker({language, currency, onChange, rate, unavailable}: {
+  language: Language;
+  currency: DisplayCurrency;
+  onChange: (value: DisplayCurrency) => void;
+  rate: ExchangeRate | null;
+  unavailable: boolean;
+}) {
+  const t = (copy: Copy) => translate(language, copy);
+  const label = t(["Display currency", "Mata uang tampilan"]);
+  const quoteTime = rate?.source === "biquote" ? new Intl.DateTimeFormat(language === "id" ? "id-ID" : "en-GB", {
+    timeZone: "Asia/Makassar", dateStyle: "short", timeStyle: "medium", hourCycle: "h23",
+  }).format(new Date(rate.quotedAt)) + " WITA" : null;
+
+  return <div className="booking-currency">
+    <div className="booking-currency-controls">
+      <span>{label}</span>
+      <div role="group" aria-label={label}>
+        {(["IDR", "USD"] as const).map(option => <button key={option} type="button" className="chip" aria-pressed={currency === option} onClick={() => onChange(option)}>{option}</button>)}
+      </div>
+    </div>
+    {currency === "USD" && <p className="booking-currency-note">
+      {rate ? <>
+        {t(["USD estimates. Booking prices are in IDR.", "Estimasi USD. Harga pemesanan dalam IDR."])}<br />
+        USD 1 = {formatIdr(Math.round(rate.idrPerUsd), language)} · {rate.source === "biquote"
+          ? <><a href="https://biquote.io/" target="_blank" rel="noreferrer">Biquote</a> · {quoteTime}</>
+          : <><a href="https://frankfurter.dev/" target="_blank" rel="noreferrer">Frankfurter</a> · {t(["Reference rate", "Kurs acuan"])} {rate.rateDate}</>}
+      </> : unavailable
+        ? t(["USD rate temporarily unavailable. Prices are shown in IDR.", "Kurs USD sedang tidak tersedia. Harga ditampilkan dalam IDR."])
+        : t(["Checking the USD rate. Prices are shown in IDR for now.", "Sedang mengecek kurs USD. Untuk sementara harga ditampilkan dalam IDR."])}
+    </p>}
+  </div>;
 }
 
 export function Booking({language, transfer, onChange, draftRef}: {language: Language; transfer: Transfer; onChange: Edit; draftRef: Ref<BookingDraft>}) {
@@ -230,6 +266,9 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
   const [hours, setHours] = useState(String(charterBaseHours));
   const [stops, setStops] = useState(["", ""]);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [currency, setCurrency] = useState<DisplayCurrency>("IDR");
+  const [rate, setRate] = useState<ExchangeRate | null>(null);
+  const [rateUnavailable, setRateUnavailable] = useState(false);
   const passengers = Number(transfer.passengers);
   const suitcaseCount = Number(luggage);
   const charterHours = Number(hours);
@@ -260,7 +299,52 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
       && addOn.quantity > 0 && (addOn.unit !== "pax" || addOn.quantity <= passengers));
   const extrasTotal = extras.reduce((sum, addOn) => sum + addOn.price * addOn.quantity, 0);
   const total = pricing && Number.isSafeInteger(pricing.base + overtime + extrasTotal) ? pricing.base + overtime + extrasTotal : undefined;
-  const money = (price: number) => formatIdr(price, language);
+  const usdRate = currency === "USD" ? rate : null;
+  const idrMoney = (price: number) => formatIdr(price, language);
+  const money = (price: number) => usdRate ? formatUsd(price, usdRate.idrPerUsd, language) : idrMoney(price);
+  const currencyPickerProps = {language, currency, onChange: changeCurrency, rate: usdRate, unavailable: rateUnavailable};
+
+  function changeCurrency(value: DisplayCurrency) {
+    if (value === currency) return;
+    setRate(null);
+    setRateUnavailable(false);
+    setCurrency(value);
+  }
+
+  useEffect(() => {
+    if (!showResults || currency !== "USD") return;
+    const controller = new AbortController();
+    let inFlight = false;
+
+    async function refreshRate() {
+      if (document.hidden || inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetch("/api/exchange-rate", {cache: "no-store", signal: controller.signal});
+        if (!response.ok) throw new Error("Rate unavailable");
+        const quote: ExchangeRate = await response.json();
+        if (!Number.isFinite(quote.idrPerUsd) || quote.idrPerUsd <= 0) throw new Error("Invalid rate");
+        if (controller.signal.aborted) return;
+        setRate(quote);
+        setRateUnavailable(false);
+      } catch {
+        if (controller.signal.aborted) return;
+        setRate(null);
+        setRateUnavailable(true);
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    void refreshRate();
+    const timer = window.setInterval(refreshRate, exchangeRateRefreshMs);
+    document.addEventListener("visibilitychange", refreshRate);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshRate);
+    };
+  }, [currency, showResults]);
 
   useEffect(() => {
     if (searched) resultsHeading.current?.focus();
@@ -335,22 +419,23 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
       zone && line(["Zone", "Zona"], zone.id),
       charter && line(["Charter hours", "Durasi sewa (jam)"], hours),
       includeEstimate && charter && base !== undefined && line(["Overtime hours", "Jam tambahan"], String(overtimeHours)),
-      includeEstimate && base !== undefined && line(["Base rate", "Tarif dasar"], money(base)),
-      includeEstimate && overtime > 0 && line(["Overtime", "Biaya jam tambahan"], money(overtime)),
+      includeEstimate && base !== undefined && line(["Base rate", "Tarif dasar"], idrMoney(base)),
+      includeEstimate && overtime > 0 && line(["Overtime", "Biaya jam tambahan"], idrMoney(overtime)),
       includeEstimate && airportPickup && t(meetAndGreet.label),
       includeEstimate && direct && t(airportTransferCopy.includedCosts),
-      includeEstimate && line(["Add-ons", "Layanan tambahan"], extras.map(addOn => addOn.quantity + " × " + t(addOn.label) + " (" + money(addOn.quantity * addOn.price) + ")").join(", ")),
-      includeEstimate && line(["Add-ons subtotal", "Subtotal layanan tambahan"], money(extrasTotal)),
-      includeEstimate && line(["Total booking price", "Total harga pemesanan"], total === undefined ? t(labels.quote) : money(total)),
+      includeEstimate && line(["Add-ons", "Layanan tambahan"], extras.map(addOn => addOn.quantity + " × " + t(addOn.label) + " (" + idrMoney(addOn.quantity * addOn.price) + ")").join(", ")),
+      includeEstimate && line(["Add-ons subtotal", "Subtotal layanan tambahan"], idrMoney(extrasTotal)),
+      includeEstimate && line(["Total booking price", "Total harga pemesanan"], total === undefined ? t(labels.quote) : idrMoney(total)),
+      includeEstimate && usdRate !== null && total !== undefined && line(["Approximate USD total", "Perkiraan total USD"], money(total)),
       line(["Special requests", "Catatan khusus"], value("notes")),
       Boolean(form) && (total === undefined ? t(["Please confirm availability and provide a quote. Thank you.", "Mohon konfirmasi ketersediaan dan berikan penawaran. Terima kasih."]) : t(["Please confirm availability. Thank you.", "Mohon konfirmasi ketersediaan. Terima kasih."])),
     ];
   }
 
-  useImperativeHandle(draftRef, () => (service, fromHero) => {
+  useImperativeHandle(draftRef, () => service => {
     const quickForm = document.querySelector<HTMLFormElement>("#quick-booking");
     const quick = quickForm ? new FormData(quickForm) : undefined;
-    const details = !fromHero && showDetails && detailsForm.current ? new FormData(detailsForm.current) : undefined;
+    const details = showDetails && detailsForm.current ? new FormData(detailsForm.current) : undefined;
     return whatsappHref(language, bookingFields(details, quick), service);
   });
 
@@ -420,6 +505,7 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
     {showResults && <section className="glass flight-form booking-enter" aria-labelledby="vehicle-options">
       <h3 id="vehicle-options" ref={resultsHeading} tabIndex={-1}>{t(["Vehicle options", "Pilihan kendaraan"])}</h3>
       <p>{t(["Capacity is estimated with passengers and standard suitcases on board. Tourisma confirms vehicle availability.", "Kapasitas adalah perkiraan saat penumpang dan koper standar dibawa bersamaan. Tourisma mengonfirmasi ketersediaan kendaraan."])}</p>
+      <CurrencyPicker {...currencyPickerProps} />
       {!recommendedVehicle && <p>{t(["Your group exceeds the estimated capacity of one vehicle. Ask Tourisma about additional vehicles or a separate luggage van.", "Rombongan Anda melebihi estimasi kapasitas satu kendaraan. Tanyakan ke Tourisma tentang kendaraan tambahan atau van bagasi terpisah."])}</p>}
       {matchingVehicles.map(key => {
         const rate = tripPrice(trip, transfer.destination, key, charterHours);
@@ -474,6 +560,7 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
         {direct && <Field label={t(["Hotel, Villa or Place Name", "Nama Hotel, Vila, atau Lokasi"])}><input key={trip} name="hotel_name" required maxLength={120} /></Field>}
         <Field label={t(airportPickup ? ["Destination Address", "Alamat Tujuan"] : ["Pick-up Address", "Alamat Jemput"])}><input key={trip} name="address" required maxLength={240} /></Field>
         <Field label={t(["Email (optional)", "Email (opsional)"])}><input type="email" name="email" autoComplete="email" maxLength={160} /></Field>
+        <CurrencyPicker {...currencyPickerProps} />
         <details onInvalidCapture={event => {event.currentTarget.open = true;}}>
           <summary className="text-link">{t(["Optional Add-ons", "Layanan Tambahan Opsional"])}</summary>
           <div className="flight-fields">
@@ -496,6 +583,7 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
           <div><dt>{t(["Add-ons Subtotal", "Subtotal Layanan Tambahan"])}</dt><dd>{money(extrasTotal)}</dd></div>
           <div><dt>{t(["Total Booking Price", "Total Harga Pemesanan"])}</dt><dd>{total === undefined ? t(labels.quote) : money(total)}</dd></div>
         </dl>
+        {airportPickup && <p>{t(arrivalServiceCopy.payment)}</p>}
         <Field label={t(["Special Requests (optional)", "Catatan Khusus (opsional)"])}><textarea name="notes" rows={3} maxLength={500} /></Field>
         <label className="booking-consent"><input type="checkbox" required name="privacy_consent" />{t(["I agree to share these details with Tourisma Indofranc via WhatsApp.", "Saya setuju membagikan detail ini kepada Tourisma Indofranc melalui WhatsApp."])}</label>
         {error && <p className="form-error" role="alert">{t(error)}</p>}

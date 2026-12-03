@@ -22,7 +22,7 @@ export const seo = {
 };
 
 export const profile = {
-  about: ["PT Tourisma Indofranc is a travel and concierge company providing transportation, airport transfers and personalized travel experiences. In Bali, we help domestic and international travelers arrange journeys from the airport to hotels, villas and tourist destinations, with a focus on comfort, safety, punctuality and professional service.", "PT Tourisma Indofranc adalah perusahaan travel dan concierge yang menyediakan layanan transportasi, penjemputan bandara, serta pengalaman perjalanan personal. Di Bali, kami membantu wisatawan domestik dan internasional mengatur perjalanan dari bandara menuju hotel, villa, maupun destinasi wisata, dengan mengutamakan kenyamanan, keamanan, ketepatan waktu, dan pelayanan profesional."] as Copy,
+  about: ["TOURISMA IndoFranc is a premium transport company in Bali. We are here to be your hope in Bali, offering safe, comfortable rides and support from your first arrival to your last flight.", "TOURISMA IndoFranc adalah perusahaan transportasi premium di Bali. Kami hadir sebagai harapan Anda di Bali, dengan perjalanan yang aman dan nyaman serta dukungan sejak pertama tiba hingga penerbangan terakhir."] as Copy,
   vision: ["To become a trusted travel partner in Bali, recognized for professionalism, reliability and service excellence.", "Menjadi mitra perjalanan terpercaya di Bali yang dikenal atas profesionalisme, kepercayaan, dan kualitas pelayanan."] as Copy,
   mission: [
     ["Deliver high-quality, personalized travel services.", "Memberikan layanan perjalanan yang personal dan berkualitas."],
@@ -42,31 +42,58 @@ export type Category = keyof typeof categories;
 
 export const airportTransferCopy = {
   title: ["Private Airport Transfer in Bali", "Layanan Private Airport Transfer Bali"],
-  fixedPricing: ["Fixed Prices. No Hidden Fees.", "Harga Fix, Transparan, Tanpa Biaya Tersembunyi"],
+  fixedPricing: ["Fixed Price. No Hidden Fees.", "Harga Tetap, Tanpa Biaya Tersembunyi"],
   includedCosts: ["Fuel, Driver & Parking Included", "Sudah Termasuk BBM, Driver & Parkir"],
   welcome: ["One World, One Bali, One Service", "Harga Murah, Pelayanan Prima"],
   comfort: ["Luxury, Safe, Comfortable", "Mewah, Aman, Nyaman"],
 } satisfies Record<string, Copy>;
 
+export const arrivalServiceCopy = {
+  heading: ["Meet & Greet on Arrival — Free", "Meet & Greet Gratis Saat Tiba"],
+  meeting: ["Your driver waits at the arrival gate with a sign bearing your name.", "Pengemudi menunggu di pintu kedatangan dengan papan nama Anda."],
+  extras: ["Luggage assistance, a welcome drink, and a free 15-minute stop for a SIM card or currency exchange.", "Bantuan membawa bagasi, minuman selamat datang, dan singgah gratis 15 menit untuk membeli kartu SIM atau menukar uang."],
+  delayHeading: ["Flight Delay? We Still Wait.", "Penerbangan Terlambat? Kami Tetap Menunggu."],
+  delays: ["Delayed by an hour, three hours, or until early morning? Your driver will still wait at no extra charge.", "Terlambat satu jam, tiga jam, atau sampai dini hari? Pengemudi tetap menunggu tanpa biaya tambahan."],
+  payment: ["Pay after arrival. No deposit required to book.", "Bayar setelah tiba. Pemesanan tanpa uang muka."],
+  currency: ["Prices are in Indonesian rupiah (IDR).", "Harga dalam rupiah Indonesia (IDR)."],
+} satisfies Record<string, Copy>;
+
+export const travelerCopy = {
+  title: ["Welcome the World", "Selamat Datang, Dunia"],
+  welcome: ["Travelers of all nationalities are welcome in Bali.", "Wisatawan dari semua negara disambut di Bali."],
+  languages: ["Our drivers speak Bahasa Indonesia and English.", "Pengemudi kami berbahasa Indonesia dan Inggris."],
+  preferences: ["Halal, vegetarian, and family-friendly options.", "Pilihan halal, vegetarian, dan ramah keluarga."],
+} satisfies Record<string, Copy>;
+
+export const travelerOrigins = [
+  {flag: "eu", name: ["Europe", "Eropa"]},
+  {flag: "us", name: ["USA", "Amerika Serikat"]},
+  {flag: "au", name: ["Australia", "Australia"]},
+  {flag: "ru", name: ["Russia", "Rusia"]},
+  {flag: "cn", name: ["China", "Tiongkok"]},
+  {flag: "in", name: ["India", "India"]},
+  {flag: "tw", name: ["Taiwan", "Taiwan"]},
+] satisfies {flag: string; name: Copy}[];
+
 export const airportTransferBenefits = [
-  ["Your driver waits in the arrivals area with a personalized name sign, helps with your luggage, and waits if your flight is delayed.", "Pengemudi menunggu di area kedatangan dengan papan nama, membantu membawa koper, dan tetap menunggu jika penerbangan terlambat."],
+  arrivalServiceCopy.meeting,
+  arrivalServiceCopy.extras,
+  arrivalServiceCopy.delays,
   airportTransferCopy.includedCosts,
   airportTransferCopy.fixedPricing,
-  ["24/7 WhatsApp support and Indonesian- and English-speaking drivers.", "Dukungan WhatsApp 24/7 dan pengemudi berbahasa Indonesia dan Inggris."],
-  ["Clean, well-maintained vehicles for domestic and international travelers of all nationalities.", "Kendaraan bersih dan terawat untuk wisatawan domestik dan internasional dari semua kewarganegaraan."],
+  arrivalServiceCopy.currency,
+  arrivalServiceCopy.payment,
 ] satisfies Copy[];
 
-type Service = {id: string; title: Copy; subtitle: Copy; description: Copy; categories: Category[]; photo?: string};
+type Service = {id: string; title: string; subtitle: string; description: string; categories: Category[]; photo: string};
 export const services: Service[] = [
-  {id: "airport-transfer", title: ["Airport Transfer", "Transfer Bandara"], subtitle: airportTransferCopy.includedCosts, description: airportTransferCopy.title, categories: ["airport"], photo: "service-airport-transfer"},
-  {id: "hourly-charter", title: ["Private Driver", "Pengemudi Pribadi"], subtitle: ["Flexible journeys across Bali", "Perjalanan fleksibel di Bali"], description: ["Hourly chauffeured vehicle hire for sightseeing, meetings or business needs.", "Sewa kendaraan per jam dengan pengemudi untuk wisata, rapat, atau keperluan bisnis."], categories: ["driver"], photo: "service-hourly-charter"},
-  {id: "luxury-vehicle", title: ["Luxury Vehicle", "Kendaraan Premium"], subtitle: ["Travel in comfort and style", "Bepergian dengan nyaman dan bergaya"], description: ["Premium vehicle options with professional drivers.", "Pilihan kendaraan premium dengan pengemudi profesional."], categories: ["luxury", "driver"], photo: "service-luxury-vehicle"},
-  {id: "private-tour", title: ["Private Bali Tour", "Wisata Privat Bali"], subtitle: ["Explore Bali at your own pace", "Jelajahi Bali sesuai ritme Anda"], description: ["Private sightseeing with a vehicle and itinerary tailored to your needs.", "Perjalanan wisata dengan kendaraan dan rencana perjalanan sesuai kebutuhan."], categories: ["driver"], photo: "service-private-tour"},
-  {id: "meet-greet", title: ["Meet & Greet", "Penyambutan Bandara"], subtitle: ["Free with airport pick-up", "Gratis untuk penjemputan bandara"], description: airportTransferBenefits[0], categories: ["airport", "concierge"], photo: "service-meet-greet"},
-  {id: "vip-concierge", title: ["VIP Concierge", "Concierge VIP"], subtitle: ["Personalized travel assistance", "Bantuan perjalanan personal"], description: ["Personalized assistance with reservations, travel and special requests.", "Bantuan personal untuk reservasi, perjalanan, dan kebutuhan khusus."], categories: ["concierge"], photo: "service-vip-concierge"},
-  {id: "luggage-van", title: ["Luggage Van", "Kendaraan Bagasi"], subtitle: ["Extra luggage space by quotation", "Ruang bagasi tambahan melalui penawaran"], description: ["Request a custom luggage transport quote for families, groups or corporate events.", "Minta penawaran khusus untuk pengangkutan bagasi keluarga, grup, atau acara perusahaan."], categories: ["airport"], photo: "service-luggage-van"},
-  {id: "emergency-ticket", title: ["Emergency Ticket Assistance", "Bantuan Tiket Darurat"], subtitle: ["Urgent travel assistance", "Bantuan perjalanan darurat"], description: ["Assistance with urgent flight tickets and schedule changes.", "Bantuan kebutuhan tiket penerbangan darurat dan perubahan jadwal."], categories: ["concierge"]},
-  {id: "voa", title: ["Visa on Arrival Assistance", "Bantuan Visa on Arrival"], subtitle: ["Arrival guidance", "Panduan kedatangan"], description: ["Visa on Arrival guidance and assistance subject to immigration requirements.", "Bantuan informasi dan pengurusan VOA sesuai ketentuan imigrasi."], categories: ["concierge"]},
+  {id: "airport-transfer", title: "Airport Transfer", subtitle: "On-time airport pick-ups and drop-offs.", description: "Book a private ride between Ngurah Rai International Airport and your hotel or villa.", categories: ["airport"], photo: "service-airport-transfer"},
+  {id: "hourly-charter", title: "Hourly Charter", subtitle: "Hourly car hire tailored to your plans.", description: "Hire a car with a driver by the hour or book a 12-hour private tour around Bali.", categories: ["driver"], photo: "service-hourly-charter"},
+  {id: "luxury-vehicle", title: "Luxury Vehicle", subtitle: "A premium fleet for a comfortable private ride.", description: "Choose a clean, well-maintained vehicle with a professional driver.", categories: ["luxury", "driver"], photo: "service-luxury-vehicle"},
+  {id: "vip-concierge", title: "VIP Concierge", subtitle: "A personal welcome at the aircraft’s jet bridge.", description: "Meet your VIP concierge at the jet bridge after disembarking and get priority assistance through your arrival.", categories: ["concierge"], photo: "service-vip-jet-bridge"},
+  {id: "luggage-van", title: "Luggage Van", subtitle: "Safe, professional baggage transport.", description: "Request a custom luggage transport quote for families, groups, or corporate events.", categories: ["airport"], photo: "service-luggage-van"},
+  {id: "emergency-ticket", title: "Emergency Ticket", subtitle: "Fast, 24/7 help with urgent tickets.", description: "Get help around the clock with last-minute flight tickets and urgent schedule changes.", categories: ["concierge"], photo: "service-emergency-ticket"},
+  {id: "voa", title: "Visa on Arrival (VOA)", subtitle: "Help with a quick, straightforward VOA process.", description: "Get guidance on the Visa on Arrival process. Eligibility and approval follow immigration requirements.", categories: ["concierge"], photo: "service-voa"},
 ];
 
 export const fleet = {
@@ -80,11 +107,13 @@ export const routes = ["Kuta", "Seminyak", "Canggu", "Ubud"];
 
 export const faq: {question: Copy; answer: Copy}[] = [
   {question: ["How do I book?", "Bagaimana cara memesan?"], answer: ["Use the booking form to check prices and confirm availability with us on WhatsApp. We offer 24/7 WhatsApp support for domestic and international travelers of all nationalities.", "Cek tarif di formulir dan konfirmasi ketersediaan melalui WhatsApp. Dukungan WhatsApp tersedia 24/7 untuk wisatawan domestik dan internasional dari semua kewarganegaraan."]},
-  {question: ["Where will I be picked up?", "Di mana saya dijemput?"], answer: ["Free Meet & Greet is included with airport pick-up. Your driver will wait in the arrivals area with a sign bearing your name and help with your luggage.", "Penjemputan bandara sudah termasuk Meet & Greet gratis. Pengemudi menunggu di area kedatangan dengan papan nama Anda dan membantu membawa koper."]},
-  {question: ["What if my flight is delayed?", "Bagaimana jika penerbangan terlambat?"], answer: ["Your driver will wait if your flight is delayed. You can reach us on WhatsApp 24/7.", "Pengemudi tetap menunggu jika penerbangan terlambat. Anda bisa menghubungi kami melalui WhatsApp 24/7."]},
+  {question: ["Where will I be picked up?", "Di mana saya dijemput?"], answer: arrivalServiceCopy.meeting},
+  {question: ["What if my flight is delayed?", "Bagaimana jika penerbangan terlambat?"], answer: arrivalServiceCopy.delays},
   {question: ["Can I travel to a hotel or villa?", "Apakah bisa ke hotel atau vila?"], answer: ["Yes. Enter the name and address of your hotel or villa. Request a quote for destinations without a listed rate, including Ubud.", "Ya. Masukkan nama dan alamat hotel atau vila. Minta penawaran untuk destinasi tanpa tarif tercantum, termasuk Ubud."]},
   {question: ["Can I bring extra luggage?", "Apakah bisa membawa banyak koper?"], answer: ["Tell us how many bags you have so we can recommend a suitable vehicle or luggage van.", "Informasikan jumlah koper agar tim dapat merekomendasikan kendaraan atau kendaraan bagasi."]},
   {question: ["What is included in the airport transfer price?", "Apa yang sudah termasuk dalam tarif transfer bandara?"], answer: ["Fixed airport transfer rates include fuel, driver and parking, with no hidden fees. You’ll travel in a clean, well-maintained vehicle with an Indonesian- and English-speaking driver.", "Tarif tetap transfer bandara sudah termasuk BBM, pengemudi, dan parkir tanpa biaya tersembunyi. Kendaraan bersih dan terawat dengan pengemudi berbahasa Indonesia dan Inggris."]},
+  {question: ["What does free Meet & Greet include?", "Apa saja yang termasuk Meet & Greet gratis?"], answer: arrivalServiceCopy.extras},
+  {question: ["When do I pay for my airport pick-up?", "Kapan saya membayar penjemputan bandara?"], answer: arrivalServiceCopy.payment},
 ];
 
 export const reviews: {quote: Copy; name: string; country: string; rating: number; photo: string}[] = [];
