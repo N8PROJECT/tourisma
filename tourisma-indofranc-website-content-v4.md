@@ -55,7 +55,7 @@ CTA card: View Details / Lihat Detail. Harga airport pickup mengikuti bagian 6; 
 - Subtitle EN: Arrive at Ngurah Rai International Airport and continue to your destination with a private vehicle and professional driver.
 - Subtitle ID: Tiba di Bandara Internasional Ngurah Rai dan lanjutkan perjalanan menuju destinasi Anda dengan kendaraan pribadi dan pengemudi profesional.
 - Background: foto kendaraan premium di area bandara, menggantikan helikopter.
-- Panel kiri: rute DPS → Kuta, DPS → Seminyak, DPS → Canggu, DPS → Ubud; CTA Explore All Destinations / Lihat Semua Destinasi. Tampilkan tarif berdasarkan zona dan kendaraan sesuai bagian 6.
+- Panel kiri: rute DPS → Kuta, DPS → Seminyak, DPS → Canggu, DPS → Ubud; CTA Explore All Destinations / Lihat Semua Destinasi. Tampilkan tarif berdasarkan zona dan kendaraan sesuai bagian 6. Ubud menampilkan Minta Penawaran.
 - Panel kanan: Book Your Transfer / Pesan Transfer Anda. Field ringkas: destination, arrival date, arrival time, flight number, passengers, vehicle. CTA Continue Booking / Lanjutkan Pemesanan membuka form lengkap dengan nama, WhatsApp, terminal, alamat hotel/villa, koper dan catatan (lihat bagian 7).
 - Tidak ada layanan helikopter atau penjualan tiket reguler yang diasumsikan dari desain referensi.
 
@@ -250,344 +250,16 @@ Pilihan kendaraan berdasarkan tabel terbaru yang diberikan pengguna. Ketersediaa
 
 Jangan tampilkan Alphard atau kendaraan lain sebagai pilihan booking tarif tetap. Luggage Van untuk bagasi, bukan pengangkutan penumpang.
 
-## 6. Destinations & airport transfer pricing
+## 6. Tourisma IndoFranc 2026 pricing
 
-Tarif IDR dari gambar tabel terbaru yang diberikan pengguna, digunakan sebagai data implementasi. Gambar berlabel Wijas Trans Bali; persetujuan komersial akhir Tourisma belum diverifikasi secara independen. Berlaku sebagai acuan airport pickup DPS; arah sebaliknya dan biaya tambahan belum ditetapkan.
+[app/transfer-pricing.ts](app/transfer-pricing.ts) adalah sumber resmi untuk daftar zona dan tujuan, tarif sekali jalan, tarif sewa 12 jam dan lembur, serta biaya layanan tambahan. Harga awal kendaraan diambil dari tarif terendah yang tercantum. Simpan semua tarif dalam bilangan bulat IDR.
 
-| Zone | Destinations | Avanza / Luggage Van | Reborn | Zenix | Hiace |
-|---|---|---:|---:|---:|---:|
-| I | Tuban Area | 250000 | 300000 | 400000 | 500000 |
-| II | Kuta, Legian, Kedonganan, Jimbaran | 300000 | 350000 | 550000 | 600000 |
-| III | Seminyak, Sanur, Nusa Dua, Padma Utara, Ayana, Kutuh, Ungasan | 350000 | 400000 | 600000 | 650000 |
-| IV | Denpasar, Kerobokan, Pantai Balangan, Uluwatu, Ubung, Batu Belig, Sawangan, Canggu | 400000 | 450000 | 650000 | 700000 |
-| V | Ubud Center, Tabanan Kota, Tanah Lot, Abiansemal, Kediri, Mengwi, Kapal, Mambal, Pantai Keramas, Batu Bulan, Klungkung | 600000 | 650000 | 800000 | 850000 |
-| VI | Kerambitan, Taro, Payangan, Gianyar, Tegallalang, Tampak Siring | 650000 | 750000 | 850000 | 1000000 |
-| VII | Padang Bay, Candi Dasa, Manggis, Sidemen, Bangli | 750000 | 900000 | 1000000 | 1150000 |
-| VIII | Bedugul, Kintamani, Surabrata | 850000 | 1050000 | 1150000 | 1200000 |
-| IX | Kota Singaraja, Karangasem, Negara, Lovina, Munduk | 1150000 | 1200000 | 1350000 | 1450000 |
-| X | Gilimanuk, Pulaki, Amed, Pemuteran, Tulamben, Buleleng | 1200000 | 1300000 | 1450000 | 1550000 |
-
-### Machine-readable data (JSON)
-
-```json
-{
-  "currency": "IDR",
-  "airport": "DPS",
-  "service": "airport_pickup",
-  "price_status": "user_supplied_for_implementation",
-  "vehicles": [
-    {
-      "id": "avanza",
-      "name": "Toyota Avanza",
-      "cargo_only": false
-    },
-    {
-      "id": "luggage-van",
-      "name": "Luggage Van",
-      "cargo_only": true
-    },
-    {
-      "id": "innova-reborn",
-      "name": "Toyota Innova Reborn",
-      "cargo_only": false
-    },
-    {
-      "id": "innova-zenix",
-      "name": "Toyota Innova Zenix",
-      "cargo_only": false
-    },
-    {
-      "id": "hiace",
-      "name": "Toyota Hiace",
-      "cargo_only": false
-    }
-  ],
-  "zones": [
-    {
-      "id": "I",
-      "destinations": [
-        "Tuban Area"
-      ],
-      "prices": {
-        "avanza": 250000,
-        "luggage-van": 250000,
-        "innova-reborn": 300000,
-        "innova-zenix": 400000,
-        "hiace": 500000
-      }
-    },
-    {
-      "id": "II",
-      "destinations": [
-        "Kuta",
-        "Legian",
-        "Kedonganan",
-        "Jimbaran"
-      ],
-      "prices": {
-        "avanza": 300000,
-        "luggage-van": 300000,
-        "innova-reborn": 350000,
-        "innova-zenix": 550000,
-        "hiace": 600000
-      }
-    },
-    {
-      "id": "III",
-      "destinations": [
-        "Seminyak",
-        "Sanur",
-        "Nusa Dua",
-        "Padma Utara",
-        "Ayana",
-        "Kutuh",
-        "Ungasan"
-      ],
-      "prices": {
-        "avanza": 350000,
-        "luggage-van": 350000,
-        "innova-reborn": 400000,
-        "innova-zenix": 600000,
-        "hiace": 650000
-      }
-    },
-    {
-      "id": "IV",
-      "destinations": [
-        "Denpasar",
-        "Kerobokan",
-        "Pantai Balangan",
-        "Uluwatu",
-        "Ubung",
-        "Batu Belig",
-        "Sawangan",
-        "Canggu"
-      ],
-      "prices": {
-        "avanza": 400000,
-        "luggage-van": 400000,
-        "innova-reborn": 450000,
-        "innova-zenix": 650000,
-        "hiace": 700000
-      }
-    },
-    {
-      "id": "V",
-      "destinations": [
-        "Ubud Center",
-        "Tabanan Kota",
-        "Tanah Lot",
-        "Abiansemal",
-        "Kediri",
-        "Mengwi",
-        "Kapal",
-        "Mambal",
-        "Pantai Keramas",
-        "Batu Bulan",
-        "Klungkung"
-      ],
-      "prices": {
-        "avanza": 600000,
-        "luggage-van": 600000,
-        "innova-reborn": 650000,
-        "innova-zenix": 800000,
-        "hiace": 850000
-      }
-    },
-    {
-      "id": "VI",
-      "destinations": [
-        "Kerambitan",
-        "Taro",
-        "Payangan",
-        "Gianyar",
-        "Tegallalang",
-        "Tampak Siring"
-      ],
-      "prices": {
-        "avanza": 650000,
-        "luggage-van": 650000,
-        "innova-reborn": 750000,
-        "innova-zenix": 850000,
-        "hiace": 1000000
-      }
-    },
-    {
-      "id": "VII",
-      "destinations": [
-        "Padang Bay",
-        "Candi Dasa",
-        "Manggis",
-        "Sidemen",
-        "Bangli"
-      ],
-      "prices": {
-        "avanza": 750000,
-        "luggage-van": 750000,
-        "innova-reborn": 900000,
-        "innova-zenix": 1000000,
-        "hiace": 1150000
-      }
-    },
-    {
-      "id": "VIII",
-      "destinations": [
-        "Bedugul",
-        "Kintamani",
-        "Surabrata"
-      ],
-      "prices": {
-        "avanza": 850000,
-        "luggage-van": 850000,
-        "innova-reborn": 1050000,
-        "innova-zenix": 1150000,
-        "hiace": 1200000
-      }
-    },
-    {
-      "id": "IX",
-      "destinations": [
-        "Kota Singaraja",
-        "Karangasem",
-        "Negara",
-        "Lovina",
-        "Munduk"
-      ],
-      "prices": {
-        "avanza": 1150000,
-        "luggage-van": 1150000,
-        "innova-reborn": 1200000,
-        "innova-zenix": 1350000,
-        "hiace": 1450000
-      }
-    },
-    {
-      "id": "X",
-      "destinations": [
-        "Gilimanuk",
-        "Pulaki",
-        "Amed",
-        "Pemuteran",
-        "Tulamben",
-        "Buleleng"
-      ],
-      "prices": {
-        "avanza": 1200000,
-        "luggage-van": 1200000,
-        "innova-reborn": 1300000,
-        "innova-zenix": 1450000,
-        "hiace": 1550000
-      }
-    }
-  ]
-}
-```
-
-### Booking price rules
-
-- Pilih destinasi individual, cari zona terkait, lalu lookup `zone.prices[vehicle_id]`.
-- Tampilkan harga dengan `Intl.NumberFormat("id-ID", {style:"currency",currency:"IDR",maximumFractionDigits:0})`.
-- Hitung ulang ketika kendaraan atau destinasi berubah; jangan kalikan tarif dengan jumlah penumpang.
-- Destinasi tidak terdaftar atau layanan tanpa tarif: Request a Quote / Minta Penawaran; jangan gunakan tarif nol.
-- Contoh: Kuta + Avanza = Rp300.000; Canggu + Zenix = Rp650.000; Ubud Center + Hiace = Rp850.000.
-- Kirim zona, kendaraan, harga estimasi dan detail booking melalui WhatsApp. Konfirmasi ketersediaan dan total akhir oleh admin.
-- Jangan menerapkan tarif airport pickup pada charter, private tour atau drop-off tanpa konfirmasi.
-
-### Private Charter / Sewa Mobil 12 Jam
-
-Tarif dari gambar terbaru pengguna, untuk implementasi; persetujuan komersial akhir tetap diperlukan.
-
-| Vehicle | 12 hours (IDR) | Additional hour (IDR) |
-|---|---:|---:|
-| Avanza | 1550000 | 155000 |
-| Luggage Van | 1550000 | 155000 |
-| Innova Reborn | 1650000 | 165000 |
-| Innova Zenix | 1800000 | 180000 |
-| Hiace | 1950000 | 195000 |
-
-### Optional add-ons / Layanan tambahan
-
-| Item | IDR | Unit |
-|---|---:|---|
-| Baby Car Seat | 150000 | use |
-| Garland | 200000 | pax |
-| Mineral Water 330 ml | 10000 | bottle |
-| VIP Service | 1000000 | pax |
-
-### Structured charter and add-on data
-
-```json
-{
-  "charter": {
-    "service": "hourly_charter",
-    "base_hours": 12,
-    "price_status": "user_supplied_for_implementation",
-    "vehicles": {
-      "avanza": {
-        "base_12h_idr": 1550000,
-        "additional_hour_idr": 155000
-      },
-      "luggage-van": {
-        "base_12h_idr": 1550000,
-        "additional_hour_idr": 155000
-      },
-      "innova-reborn": {
-        "base_12h_idr": 1650000,
-        "additional_hour_idr": 165000
-      },
-      "innova-zenix": {
-        "base_12h_idr": 1800000,
-        "additional_hour_idr": 180000
-      },
-      "hiace": {
-        "base_12h_idr": 1950000,
-        "additional_hour_idr": 195000
-      }
-    }
-  },
-  "add_ons": [
-    {
-      "id": "baby-car-seat",
-      "name_en": "Baby Car Seat",
-      "name_id": "Kursi Bayi",
-      "unit": "use",
-      "price_idr": 150000
-    },
-    {
-      "id": "garland",
-      "name_en": "Garland",
-      "name_id": "Kalung Bunga",
-      "unit": "pax",
-      "price_idr": 200000
-    },
-    {
-      "id": "mineral-water",
-      "name_en": "Mineral Water 330 ml",
-      "name_id": "Air Mineral 330 ml",
-      "unit": "bottle",
-      "price_idr": 10000
-    },
-    {
-      "id": "vip-service",
-      "name_en": "VIP Service",
-      "name_id": "Layanan VIP",
-      "unit": "pax",
-      "price_idr": 1000000
-    }
-  ]
-}
-```
-
-### Calculation and implementation rules
-
-- Charter: default 12 hours. For whole hours above 12, `base_12h_idr + (charter_hours - 12) * additional_hour_idr`. For shorter durations or fractional overtime, request a quote; no rounding or shorter-duration rate is supplied.
-- Add-ons: `sum(price_idr * quantity)`; quantity is a nonnegative integer, default 0. For per-person services quantity cannot exceed passenger count. Baby seat quantity is number of uses, not automatically passenger count.
-- Total estimate = selected service base + overtime (charter only) + selected add-ons. Never combine airport pickup and charter base rates unless separately requested and confirmed.
-- Show base price, overtime, each add-on and total in existing booking UI. No redesign. Add-ons availability and compatibility require admin confirmation. Luggage Van is cargo-only.
-- Example: Innova Reborn 14 hours + 1 baby seat + 2 bottles = 1650000 + 330000 + 150000 + 20000 = 2150000 IDR.
-- Store `charter_hours`, `overtime_hours`, `base_price_idr`, `overtime_price_idr`, `add_ons` (id, quantity, unit_price_idr, subtotal_idr), `add_ons_total_idr`, `estimated_price_idr`. Recalculate server-side if backend exists.
-
-Destinasi lain dan layanan tanpa tarif terkonfirmasi: Request a Quote / Minta Penawaran. Kebijakan pembatalan, biaya tunggu, tol, parkir, dan inklusi belum ditetapkan oleh Tourisma; jangan menyalin kebijakan Wijas sebagai kebijakan resmi.
+- Tarif transfer bandara tetap ditentukan oleh area hotel atau vila dan kendaraan. Tujuan di luar daftar, termasuk Ubud, memerlukan penawaran.
+- Toyota Avanza, Innova Reborn, Innova Zenix, dan Hiace tersedia dengan tarif tetap. Van bagasi ditawarkan melalui penawaran khusus.
+- Sewa di bawah 12 jam dan tur privat memerlukan penawaran. Untuk sewa 12 jam atau lebih, tambahkan tarif lembur sesuai durasi dan kendaraan.
+- Meet & Greet gratis untuk penjemputan bandara. Kursi bayi dihitung per penggunaan, kalung bunga dan layanan VIP per penumpang. Jumlah kalung bunga dan layanan VIP tidak melebihi jumlah penumpang.
+- Biaya tambahan yang dipilih ditambahkan ke tarif dasar dan lembur. BBM, pengemudi, dan parkir sudah termasuk dalam transfer bandara.
+- Gunakan format IDR sesuai bahasa. Kirim rincian dan total melalui WhatsApp untuk konfirmasi ketersediaan. Untuk layanan tanpa tarif dasar, kirim permintaan penawaran.
 
 ## 7. Booking data specification
 
@@ -655,9 +327,10 @@ WhatsApp: {{whatsapp}}
 Flight number: {{flight_number}}
 Terminal: {{terminal}}
 Tanggal & jam jemput (WITA): {{pickup_date}} {{pickup_time}}
-Jam kedatangan pesawat: {{flight_arrival_time}}
+Tanggal & jam kedatangan pesawat (WITA): {{flight_arrival_date}} {{flight_arrival_time}}
 Lokasi jemput: {{pickup_location}}
 Destinasi: {{destination_area}} — {{destination_address}}
+Nama hotel atau vila: {{hotel_name}}
 Kendaraan: {{vehicle_id}}
 Zona: {{zone_id}}
 Durasi charter / overtime: {{charter_hours}} / {{overtime_hours}}
@@ -665,30 +338,19 @@ Tarif dasar IDR: {{base_price_idr}}
 Overtime IDR: {{overtime_price_idr}}
 Layanan tambahan: {{add_ons_summary}}
 Subtotal add-ons IDR: {{add_ons_total_idr}}
-Estimasi total IDR: {{estimated_price_idr}}
+Total harga pemesanan IDR: {{total_price_idr}}
+Meet & Greet gratis: {{meet_and_greet_included}}
 Penumpang: {{passenger_count}}
 Koper: {{luggage_count}}
 Catatan: {{notes}}
-Mohon konfirmasi ketersediaan dan harga. Terima kasih.
+Mohon konfirmasi ketersediaan. Terima kasih.
 ```
 
 URL: `https://wa.me/6287780867880?text=` + URL-encoded message. Hilangkan field yang tidak relevan dengan layanan.
 
 ## 8. FAQ copy
 
-  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-  Question ID / EN                                                        Jawaban ID                                                                                  Answer EN
-  ----------------------------------------------------------------------- ------------------------------------------------------------------------------------------- ------------------------------------------------------------------------------------------
-  Bagaimana cara memesan? / How do I book?                                Isi formulir atau hubungi WhatsApp untuk konfirmasi harga dan ketersediaan.                 Complete the booking form or contact us on WhatsApp to confirm pricing and availability.
-
-  Di mana saya dijemput? / Where will I be picked up?                     Tim akan menginformasikan titik temu sesuai terminal kedatangan Anda.                       Our team will provide the meeting point for your arrival terminal.
-
-  Bagaimana jika penerbangan terlambat? / What if my flight is delayed?   Hubungi tim kami untuk mengatur ulang penjemputan sesuai kondisi dan ketentuan reservasi.   Contact our team to rearrange your pick-up subject to booking terms.
-
-  Apakah bisa ke hotel atau villa? / Can I travel to a hotel or villa?    Ya, masukkan nama dan alamat tujuan Anda di Bali.                                           Yes, provide the name and address of your destination in Bali.
-
-  Apakah bisa membawa banyak koper? / Can I bring extra luggage?          Informasikan jumlah koper agar tim dapat merekomendasikan kendaraan atau luggage van.       Tell us how many bags you have so we can recommend a suitable vehicle or luggage van.
-  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Gunakan FAQ bahasa Inggris dan Indonesia dari [app/data.ts](app/data.ts), termasuk manfaat transfer bandara, penanganan keterlambatan penerbangan, dan tujuan dengan penawaran khusus.
 
 ## 9. SEO & footer content
 
@@ -704,16 +366,12 @@ URL: `https://wa.me/6287780867880?text=` + URL-encoded message. Hilangkan field 
 
 -   [ ] Confirm WhatsApp, email, domain, office address, logo and operating hours.
 -   [ ] Confirm fleet, photos, passenger and luggage capacities.
--   [ ] Confirm final commercial approval of user-supplied zone prices; confirm user-supplied charter prices, add-ons and booking terms.
+-   [ ] Use the official 2026 rates in section 6. Confirm booking terms separately.
 -   [ ] Confirm payment methods, cancellation and delay policies.
 -   [ ] Confirm any relationship with Wijas Trans Bali before displaying partner logos, portfolio, operational claims or its company profile.
 -   [ ] Publish privacy notice and booking terms before collecting personal data.
 
 ## 11. Source notes
-
-- `image(20261202-145239).webp`: latest user-supplied 12-hour charter, additional-hour and add-on tariff table. Supersedes previous reference-only charter/add-on status for implementation; final commercial approval remains pending.
-
-- `image(10).webp`: tabel terbaru dari pengguna, menjadi acuan utama 10 zona dan 5 pilihan kendaraan untuk implementasi airport pickup.
 
 -   Six supplied Tourisma Indofranc visuals: identity, founder, contact, services, brand direction and original mission/vision.
 -   User direction: Bali-only travel and airport transfer, vehicle/destination selection and flight/passenger booking details.

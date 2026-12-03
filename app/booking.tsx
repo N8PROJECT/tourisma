@@ -2,8 +2,8 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { ArrowRight, CalendarDays, CarFront, ChevronDown, MapPin, Search, User, Users, X } from "lucide-react";
-import { baliNow, company, fleet, routes, translate, type Copy, type Language } from "./data";
-import { addOns, charterBaseHours, charterRates, findZone, idr, passengerVehicleCapacity, zones } from "./transfer-pricing";
+import { airportTransferCopy, baliNow, company, fleet, routes, translate, type Copy, type Language } from "./data";
+import { addOns, charterBaseHours, findZone, fixedPriceVehicles, formatIdr, meetAndGreet, passengerVehicleCapacity, quoteOnlyDestinations, startingPrice, tripPrice, zones, type FixedPriceVehicle, type TripType } from "./transfer-pricing";
 
 function Field({label, icon, children}: {label: string; icon?: ReactNode; children: ReactNode}) {
   return <label className="field"><span>{label}</span><span className="input-wrap">{icon && <span className="field-icon" aria-hidden="true">{icon}</span>}{children}</span></label>;
@@ -38,11 +38,7 @@ const packages = {
   airport_dropoff: ["Airport Drop-off", "Antar ke Bandara"],
   private_tour: ["Private Bali Tour", "Tur Privat Bali"],
   hourly_charter: ["Car with Driver", "Sewa Mobil + Sopir"],
-} satisfies Record<string, Copy>;
-type Package = keyof typeof packages;
-type Vehicle = keyof typeof fleet;
-type PassengerVehicle = keyof typeof passengerVehicleCapacity;
-const passengerVehicles = Object.keys(passengerVehicleCapacity) as PassengerVehicle[];
+} satisfies Record<TripType, Copy>;
 type T = (copy: Copy) => string;
 
 const pickupLabels = {
@@ -51,7 +47,7 @@ const pickupLabels = {
   unknown: ["DPS — Terminal to be confirmed", "DPS — Terminal menyusul"],
 } satisfies Record<string, Copy>;
 
-export const initialTransfer = {trip: "airport_pickup" as Package, name: "", destination: "", date: "", time: "", flight: "", passengers: "2", vehicle: ""};
+export const initialTransfer = {trip: "airport_pickup" as TripType, name: "", destination: "", date: "", time: "", flight: "", passengers: "2", vehicle: ""};
 export type Transfer = typeof initialTransfer;
 type Edit = (values: Partial<Transfer>) => void;
 
@@ -73,7 +69,10 @@ function DestinationSelect({t, value, onChange}: {t: T; value: string; onChange:
     {zones.map(zone => <optgroup key={zone.id} label={t(["Zone", "Zona"]) + " " + zone.id}>
       {zone.destinations.map(place => <option key={place}>{place}</option>)}
     </optgroup>)}
-    <option value="other">{t(["Other location in Bali", "Lokasi lain di Bali"])}</option>
+    <optgroup label={t(labels.quote)}>
+      {quoteOnlyDestinations.map(place => <option key={place}>{place}</option>)}
+      <option value="other">{t(["Other location in Bali", "Lokasi lain di Bali"])}</option>
+    </optgroup>
   </Select>;
 }
 
@@ -81,10 +80,11 @@ function ArrivalDate({t, value, onChange, name, required = true}: {t: T; value: 
   return <Field label={t(labels.date)} icon={<CalendarDays size={16} />}><input name={name} type="date" min={baliNow().slice(0, 10)} required={required} value={value} onChange={event => onChange(event.target.value)} /></Field>;
 }
 
-function VehicleSelect({t, value, onChange}: {t: T; value: string; onChange: (value: string) => void}) {
+function VehicleSelect({language, value, onChange}: {language: Language; value: string; onChange: (value: string) => void}) {
+  const t = (copy: Copy) => translate(language, copy);
   return <Select label={t(labels.vehicle)} icon={<CarFront size={16} />} value={value} onChange={onChange} name="vehicle" required={false}>
     <option value="">{t(["Select a vehicle", "Pilih kendaraan"])}</option>
-    {passengerVehicles.map(id => <option key={id} value={id}>{fleet[id]}</option>)}
+    {fixedPriceVehicles.map(id => <option key={id} value={id}>{fleet[id]} · {t(["From", "Mulai"])} {formatIdr(startingPrice(id), language)}</option>)}
     <option value="recommend">{t(["Recommend a vehicle", "Rekomendasikan kendaraan"])}</option>
   </Select>;
 }
@@ -97,7 +97,7 @@ export function QuickBooking({language, onContinue}: {language: Language; onCont
   return <form id="quick-booking" className="glass experience-form" onSubmit={event => {event.preventDefault(); onContinue({name: name.trim(), date, vehicle});}}>
     <Field label={t(["Name", "Nama"])} icon={<User size={16} />}><input name="name" autoComplete="name" maxLength={100} value={name} onChange={event => setName(event.target.value)} /></Field>
     <ArrivalDate t={t} value={date} onChange={setDate} name="date" required={false} />
-    <VehicleSelect t={t} value={vehicle} onChange={setVehicle} />
+    <VehicleSelect language={language} value={vehicle} onChange={setVehicle} />
     <button className="button primary" type="submit">{t(labels.findDestination)}</button>
   </form>;
 }
@@ -110,13 +110,15 @@ export function TransferRoutes({language, destination, vehicle, onSelect}: {lang
   const [query, setQuery] = useState("");
   const [zoneFilter, setZoneFilter] = useState("");
   const heading = t(["Explore All Destinations", "Lihat Semua Destinasi"]);
-  const catalogVehicle = Object.hasOwn(fleet, vehicle) ? vehicle as Vehicle : "avanza";
+  const catalogVehicle = Object.hasOwn(fleet, vehicle) ? vehicle as FixedPriceVehicle : "avanza";
   const words = query.trim().toLowerCase().split(/\s+/);
+  const matchesQuery = (place: string) => words.every(word => place.toLowerCase().includes(word));
   const results = catalogReady ? zones
     .filter(zone => !zoneFilter || zone.id === zoneFilter)
-    .map(zone => ({...zone, matches: zone.destinations.filter(place => words.every(word => place.toLowerCase().includes(word)))}))
+    .map(zone => ({...zone, matches: zone.destinations.filter(matchesQuery)}))
     .filter(zone => zone.matches.length > 0) : [];
-  const count = results.reduce((total, zone) => total + zone.matches.length, 0);
+  const quoteMatches = catalogReady && !zoneFilter ? quoteOnlyDestinations.filter(matchesQuery) : [];
+  const count = results.reduce((total, zone) => total + zone.matches.length, quoteMatches.length);
 
   useEffect(() => {
     if (catalogReady && window.matchMedia("(pointer: fine)").matches) searchInput.current?.focus();
@@ -128,10 +130,9 @@ export function TransferRoutes({language, destination, vehicle, onSelect}: {lang
   }
 
   function priceLabel(place: string) {
-    const prices = findZone(place)?.prices;
-    if (!prices || vehicle === "recommend") return t(labels.quote);
-    const price = prices[(vehicle || "avanza") as Vehicle];
-    return price ? t(vehicle ? ["Estimate", "Estimasi"] : ["Estimate from", "Estimasi mulai"]) + " " + idr.format(price) : t(labels.quote);
+    const price = findZone(place)?.prices[catalogVehicle];
+    if (price === undefined) return t(labels.quote);
+    return (vehicle === catalogVehicle ? "" : t(["From", "Mulai"]) + " ") + formatIdr(price, language);
   }
 
   return <>
@@ -168,7 +169,7 @@ export function TransferRoutes({language, destination, vehicle, onSelect}: {lang
         </div>
         <div className="destination-results-label">
           <span role="status">{count} {t(count === 1 ? ["area", "area"] : ["areas", "area"])}</span>
-          <span>{t(["One-way estimate", "Estimasi satu arah"])} · {fleet[catalogVehicle]}</span>
+          <span>{t(["One-way fare", "Tarif satu arah"])} · {fleet[catalogVehicle]}</span>
         </div>
       </div>
       <div className="destination-catalog">
@@ -177,7 +178,7 @@ export function TransferRoutes({language, destination, vehicle, onSelect}: {lang
           <button className="text-link" type="button" onClick={() => {setQuery(""); setZoneFilter(""); searchInput.current?.focus();}}>{t(["Clear filters", "Hapus filter"])}</button>
         </div>}
         {results.map(zone => <section className="destination-zone" key={zone.id}>
-          <h3>{t(["Zone", "Zona"])} {zone.id}<span>{idr.format(zone.prices[catalogVehicle])}</span></h3>
+          <h3>{t(["Zone", "Zona"])} {zone.id}<span>{formatIdr(zone.prices[catalogVehicle], language)}</span></h3>
           <ul>{zone.matches.map(place => <li key={place}>
             <button type="button" className="destination-choice" onClick={() => selectDestination(place)}>
               <span>{place}</span>
@@ -186,9 +187,15 @@ export function TransferRoutes({language, destination, vehicle, onSelect}: {lang
             </button>
           </li>)}</ul>
         </section>)}
+        {quoteMatches.length > 0 && <section className="destination-zone">
+          <h3>{t(labels.quote)}</h3>
+          <ul>{quoteMatches.map(place => <li key={place}><button type="button" className="destination-choice" onClick={() => selectDestination(place)}>
+            <span>{place}</span><ArrowRight size={17} aria-hidden />
+          </button></li>)}</ul>
+        </section>}
       </div>
       <div className="destination-modal-footer">
-        <p>{t(["Tourisma confirms the final price.", "Tourisma mengonfirmasi harga akhir."])}</p>
+        <p>{t(airportTransferCopy.fixedPricing)}</p>
         <button className="text-link" type="button" onClick={() => selectDestination("other")}>{t(["Choose another area", "Pilih area lain"])}</button>
       </div>
       </>}
@@ -201,7 +208,6 @@ const pickupLocation: Copy = ["Pick-up Location", "Lokasi Jemput"];
 const qtyLabels = {
   use: ["use", "kali"],
   pax: ["person", "orang"],
-  bottle: ["bottle", "botol"],
 } satisfies Record<string, Copy>;
 
 export type BookingDraft = (service?: string, fromHero?: boolean) => string;
@@ -216,53 +222,52 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
   const detailsHeading = useRef<HTMLHeadingElement>(null);
   const detailsForm = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<Copy | null>(null);
-  const [search, setSearch] = useState("");
+  const [searched, setSearched] = useState(false);
   const [preferredVehicle, setPreferredVehicle] = useState("");
-  const [choice, setChoice] = useState<{search: string; vehicle: string} | null>(null);
+  const [chosenVehicle, setChosenVehicle] = useState("");
   const [detailsStarted, setDetailsStarted] = useState(false);
   const [luggage, setLuggage] = useState("0");
   const [hours, setHours] = useState(String(charterBaseHours));
   const [stops, setStops] = useState(["", ""]);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const matchingVehicles = passengerVehicles.filter(key => {
+  const passengers = Number(transfer.passengers);
+  const suitcaseCount = Number(luggage);
+  const charterHours = Number(hours);
+  const matchingVehicles = fixedPriceVehicles.filter(key => {
     const capacity = passengerVehicleCapacity[key];
-    return Number(transfer.passengers) <= capacity.passengers && Number(luggage) <= capacity.luggage;
+    return passengers <= capacity.passengers && suitcaseCount <= capacity.luggage;
   });
   const recommendedVehicle = matchingVehicles[0];
-  const otherVehicles = passengerVehicles.filter(key => !matchingVehicles.includes(key));
+  const otherVehicles = fixedPriceVehicles.filter(key => !matchingVehicles.includes(key));
   const {trip} = transfer;
   const airportPickup = trip === "airport_pickup";
   const dropoff = trip === "airport_dropoff";
   const direct = airportPickup || dropoff;
   const charter = trip === "hourly_charter";
   const zone = direct ? findZone(transfer.destination) : undefined;
-  const criteria = JSON.stringify([trip, direct && transfer.destination, transfer.passengers, luggage, charter && hours, !direct && stops]);
-  const showResults = search === criteria;
-  const showDetails = showResults && choice?.search === search && choice.vehicle === transfer.vehicle
+  const validInputs = Number.isSafeInteger(passengers) && passengers >= 1
+    && luggage !== "" && Number.isSafeInteger(suitcaseCount) && suitcaseCount >= 0
+    && (direct ? Boolean(transfer.destination) : stops.every(stop => stop.trim()))
+    && (!charter || (Number.isFinite(charterHours) && charterHours >= 1));
+  const showResults = searched && validInputs;
+  const showDetails = showResults && chosenVehicle === transfer.vehicle
     && (transfer.vehicle === "recommend" || matchingVehicles.some(key => key === transfer.vehicle));
-  const vehicle = transfer.vehicle as Vehicle;
-  const validCharter = Number.isSafeInteger(Number(hours)) && Number(hours) >= charterBaseHours;
-  const overtimeHours = charter && validCharter ? Number(hours) - charterBaseHours : 0;
-  function baseRate(option: Vehicle) {
-    if (airportPickup) return zone?.prices[option];
-    return charter && validCharter ? charterRates[option]?.base : undefined;
-  }
-  const base = baseRate(vehicle);
-  const overtime = charterRates[vehicle]?.extraHour * overtimeHours || 0;
+  const vehicle = transfer.vehicle as FixedPriceVehicle;
+  const pricing = tripPrice(trip, transfer.destination, vehicle, charterHours);
+  const {base, overtime, overtimeHours} = pricing ?? {base: undefined, overtime: 0, overtimeHours: 0};
   const extras = addOns.map(addOn => ({...addOn, quantity: Number(quantities[addOn.id] ?? 0)}))
-    .filter(addOn => Number.isSafeInteger(addOn.quantity) && addOn.quantity > 0);
+    .filter(addOn => Number.isSafeInteger(addOn.quantity * addOn.price) && Number.isSafeInteger(addOn.quantity)
+      && addOn.quantity > 0 && (addOn.unit !== "pax" || addOn.quantity <= passengers));
   const extrasTotal = extras.reduce((sum, addOn) => sum + addOn.price * addOn.quantity, 0);
-  const total = base === undefined ? undefined : base + overtime + extrasTotal;
+  const total = pricing && Number.isSafeInteger(pricing.base + overtime + extrasTotal) ? pricing.base + overtime + extrasTotal : undefined;
+  const money = (price: number) => formatIdr(price, language);
 
   useEffect(() => {
-    if (showResults && !showDetails) resultsHeading.current?.focus();
-  }, [showResults, showDetails]);
+    if (searched) resultsHeading.current?.focus();
+  }, [searched]);
   useEffect(() => {
     if (showDetails) detailsHeading.current?.focus();
   }, [showDetails]);
-  useEffect(() => {
-    if (search && search !== criteria) setSearch("");
-  }, [criteria, search]);
 
   function requestBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -284,7 +289,7 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
       setError(["Choose a future pick-up in Bali time. For airport pick-up, choose a future arrival and a pick-up at or after arrival.", "Pilih jadwal jemput mendatang dalam WITA. Untuk jemput di bandara, pilih kedatangan mendatang dan jadwal jemput pada atau setelah kedatangan."]);
       return;
     }
-    if (!formValue(form, "address")) {
+    if (!formValue(form, "address") || (direct && !formValue(form, "hotel_name")) || (direct && transfer.destination === "other" && !formValue(form, "area_name"))) {
       setError(["Enter the full hotel, villa or pick-up address.", "Masukkan alamat lengkap hotel, vila, atau titik jemput."]);
       return;
     }
@@ -296,12 +301,12 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
   function bookingFields(form?: FormData, quick?: FormData) {
     const value = (field: string) => formValue(form, field);
     const line = (label: Copy, content: string) => content && t(label) + ": " + content;
-    const destination = transfer.destination === "other" ? t(["Other location in Bali", "Lokasi lain di Bali"]) : transfer.destination;
+    const destination = transfer.destination === "other" ? value("area_name") || t(["Other location in Bali", "Lokasi lain di Bali"]) : transfer.destination;
     const terminal = pickupLabels[value("terminal") as keyof typeof pickupLabels];
     const selectedVehicle = form ? transfer.vehicle : formValue(quick, "vehicle") || transfer.vehicle;
     const vehicleName = selectedVehicle === "recommend"
       ? t(["Please recommend a vehicle", "Mohon rekomendasikan kendaraan"])
-      : fleet[selectedVehicle as Vehicle] ?? "";
+      : fleet[selectedVehicle as FixedPriceVehicle] ?? "";
     const orderedStops = stops.map(stop => stop.trim()).filter(Boolean);
     const hasBookingCriteria = Boolean(form || transfer.destination || transfer.passengers !== initialTransfer.passengers || luggage !== "0" || !airportPickup);
     const quickDate = formValue(quick, "date");
@@ -310,7 +315,7 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
     const name = form ? transfer.name.trim() || quickName : quickName || transfer.name.trim();
     const includeEstimate = Boolean(form) && showDetails;
     return [
-      hasBookingCriteria && line(["Package", "Paket"], t(packages[trip])),
+      hasBookingCriteria && line(["Service Type", "Jenis Layanan"], t(packages[trip])),
       line(fullName, name),
       line(["WhatsApp", "WhatsApp"], value("whatsapp")),
       line(["Email", "Email"], value("email")),
@@ -322,6 +327,7 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
       airportPickup && line(labels.destination, [destination, value("address")].filter(Boolean).join(" — ")),
       dropoff && line(["Pick-up Area", "Area Jemput"], destination),
       dropoff && terminal && line(labels.destination, t(terminal)),
+      direct && line(["Hotel or Villa Name", "Nama Hotel atau Vila"], value("hotel_name")),
       !direct && line(["Stops in order", "Urutan perhentian"], orderedStops.map((stop, index) => (index + 1) + ". " + stop).join("; ")),
       line(labels.vehicle, vehicleName),
       hasBookingCriteria && line(labels.passengers, transfer.passengers),
@@ -329,13 +335,15 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
       zone && line(["Zone", "Zona"], zone.id),
       charter && line(["Charter hours", "Durasi sewa (jam)"], hours),
       includeEstimate && charter && base !== undefined && line(["Overtime hours", "Jam tambahan"], String(overtimeHours)),
-      includeEstimate && base !== undefined && line(["Base rate", "Tarif dasar"], idr.format(base)),
-      includeEstimate && overtime > 0 && line(["Overtime", "Biaya jam tambahan"], idr.format(overtime)),
-      includeEstimate && line(["Add-ons", "Layanan tambahan"], extras.map(addOn => addOn.quantity + " × " + t(addOn.label) + " (" + idr.format(addOn.quantity * addOn.price) + ")").join(", ")),
-      includeEstimate && extrasTotal > 0 && line(["Add-ons subtotal", "Subtotal layanan tambahan"], idr.format(extrasTotal)),
-      includeEstimate && line(["Estimated total", "Estimasi total"], total === undefined ? t(labels.quote) : idr.format(total)),
+      includeEstimate && base !== undefined && line(["Base rate", "Tarif dasar"], money(base)),
+      includeEstimate && overtime > 0 && line(["Overtime", "Biaya jam tambahan"], money(overtime)),
+      includeEstimate && airportPickup && t(meetAndGreet.label),
+      includeEstimate && direct && t(airportTransferCopy.includedCosts),
+      includeEstimate && line(["Add-ons", "Layanan tambahan"], extras.map(addOn => addOn.quantity + " × " + t(addOn.label) + " (" + money(addOn.quantity * addOn.price) + ")").join(", ")),
+      includeEstimate && line(["Add-ons subtotal", "Subtotal layanan tambahan"], money(extrasTotal)),
+      includeEstimate && line(["Total booking price", "Total harga pemesanan"], total === undefined ? t(labels.quote) : money(total)),
       line(["Special requests", "Catatan khusus"], value("notes")),
-      Boolean(form) && t(["Please confirm availability and final pricing. Thank you.", "Mohon konfirmasi ketersediaan dan harga akhir. Terima kasih."]),
+      Boolean(form) && (total === undefined ? t(["Please confirm availability and provide a quote. Thank you.", "Mohon konfirmasi ketersediaan dan berikan penawaran. Terima kasih."]) : t(["Please confirm availability. Thank you.", "Mohon konfirmasi ketersediaan. Terima kasih."])),
     ];
   }
 
@@ -346,16 +354,16 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
     return whatsappHref(language, bookingFields(details, quick), service);
   });
 
-  function capacityLabel(key: PassengerVehicle) {
+  function capacityLabel(key: FixedPriceVehicle) {
     const {passengers, luggage} = passengerVehicleCapacity[key];
     return t(["Max", "Maks."]) + " " + passengers + " " + t(["passengers", "penumpang"])
       + " · " + luggage + " " + t(["standard suitcases", "koper standar"]);
   }
 
-  function chooseVehicle(key: PassengerVehicle | "recommend") {
+  function chooseVehicle(key: FixedPriceVehicle | "recommend") {
     setError(null);
     setDetailsStarted(true);
-    setChoice({search, vehicle: key});
+    setChosenVehicle(key);
     onChange({vehicle: key});
     if (showDetails) detailsHeading.current?.focus();
   }
@@ -364,14 +372,13 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
     <form className="glass flight-form" data-reveal onSubmit={event => {
       event.preventDefault();
       setError(null);
-      setChoice(null);
-      setSearch(criteria);
+      setSearched(true);
       setPreferredVehicle(transfer.vehicle);
       if (showResults && !showDetails) resultsHeading.current?.focus();
     }}>
       <h3>{t(["1. Check vehicles and pricing", "1. Cek kendaraan dan harga"])}</h3>
       <Select label={t(["Trip type", "Jenis perjalanan"])} value={trip} onChange={value => {
-        onChange({trip: value as Package, flight: "", time: ""});
+        onChange({trip: value as TripType, flight: "", time: ""});
         if (value === "private_tour") setStops(current => current.length < 2 ? [...current, ""] : current);
       }}>
         <optgroup label={t(["Airport Transfer", "Transfer Bandara"])}>
@@ -396,7 +403,15 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
           {charter && <Field label={t(["Charter Hours", "Durasi Sewa (jam)"])}><input type="number" min={1} step="any" required value={hours} onChange={event => setHours(event.target.value)} /></Field>}
       </>}
       <div className="flight-fields">
-        <Field label={t(labels.passengers)} icon={<Users size={16} />}><input id="booking-passengers" type="number" min={1} step={1} required value={transfer.passengers} onChange={event => onChange({passengers: event.target.value})} /></Field>
+        <Field label={t(labels.passengers)} icon={<Users size={16} />}><input id="booking-passengers" type="number" min={1} step={1} required value={transfer.passengers} onChange={event => {
+          const value = event.target.value;
+          const count = Number(value);
+          onChange({passengers: value});
+          if (Number.isSafeInteger(count) && count >= 1) {
+            setQuantities(current => Object.fromEntries(Object.entries(current).map(([id, qty]) =>
+              [id, addOns.some(addOn => addOn.id === id && addOn.unit === "pax") && Number(qty) > count ? String(count) : qty])));
+          }
+        }} /></Field>
         <Field label={t(["Standard Suitcases", "Koper Standar"])}><input type="number" min={0} step={1} required value={luggage} onChange={event => setLuggage(event.target.value)} /></Field>
       </div>
       <button className="button primary" type="submit">{t(["See Vehicle Options", "Lihat Pilihan Kendaraan"])}</button>
@@ -404,11 +419,11 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
 
     {showResults && <section className="glass flight-form booking-enter" aria-labelledby="vehicle-options">
       <h3 id="vehicle-options" ref={resultsHeading} tabIndex={-1}>{t(["Vehicle options", "Pilihan kendaraan"])}</h3>
-      <p>{t(["Capacity is estimated with passengers and standard suitcases on board. Tourisma confirms the fit and final price.", "Kapasitas adalah perkiraan saat penumpang dan koper standar dibawa bersamaan. Tourisma mengonfirmasi kapasitas dan harga akhir."])}</p>
+      <p>{t(["Capacity is estimated with passengers and standard suitcases on board. Tourisma confirms vehicle availability.", "Kapasitas adalah perkiraan saat penumpang dan koper standar dibawa bersamaan. Tourisma mengonfirmasi ketersediaan kendaraan."])}</p>
       {!recommendedVehicle && <p>{t(["Your group exceeds the estimated capacity of one vehicle. Ask Tourisma about additional vehicles or a separate luggage van.", "Rombongan Anda melebihi estimasi kapasitas satu kendaraan. Tanyakan ke Tourisma tentang kendaraan tambahan atau van bagasi terpisah."])}</p>}
       {matchingVehicles.map(key => {
-        const rate = baseRate(key);
-        const estimate = rate === undefined ? t(labels.quote) : idr.format(rate + charterRates[key].extraHour * overtimeHours);
+        const rate = tripPrice(trip, transfer.destination, key, charterHours);
+        const price = rate ? money(rate.base + rate.overtime) : t(labels.quote);
         return <button className="glass route vehicle-option" key={key} type="button" aria-pressed={showDetails && key === vehicle} onClick={() => chooseVehicle(key)}>
           <span className="vehicle-option-info">
             <strong>{fleet[key]}</strong>
@@ -416,7 +431,7 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
             {key === recommendedVehicle && <small className="vehicle-recommendation">{t(["Recommended", "Direkomendasikan"])}</small>}
             {key === preferredVehicle && key !== recommendedVehicle && <small>{t(["Your preference", "Preferensi Anda"])}</small>}
           </span>
-          <span>{estimate}</span>
+          <span>{price}</span>
         </button>;
       })}
       <button className="glass route vehicle-option" type="button" aria-pressed={showDetails && transfer.vehicle === "recommend"} onClick={() => chooseVehicle("recommend")}>
@@ -455,14 +470,17 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
           </Field>
           <Field label={t(["Pick-up Time (WITA)", "Jam Jemput (WITA)"])}><input key={trip} name="pickup_time" type="time" required /></Field>
         </div>
-        <Field label={t(airportPickup ? ["Hotel, Villa or Destination Address", "Nama dan Alamat Hotel, Vila, atau Tujuan"] : ["Hotel, Villa or Pick-up Address", "Nama dan Alamat Hotel, Vila, atau Titik Jemput"])}><input key={trip} name="address" required maxLength={240} /></Field>
+        {direct && transfer.destination === "other" && <Field label={t(["Area Name", "Nama Area"])}><input key={trip} name="area_name" required maxLength={100} /></Field>}
+        {direct && <Field label={t(["Hotel, Villa or Place Name", "Nama Hotel, Vila, atau Lokasi"])}><input key={trip} name="hotel_name" required maxLength={120} /></Field>}
+        <Field label={t(airportPickup ? ["Destination Address", "Alamat Tujuan"] : ["Pick-up Address", "Alamat Jemput"])}><input key={trip} name="address" required maxLength={240} /></Field>
         <Field label={t(["Email (optional)", "Email (opsional)"])}><input type="email" name="email" autoComplete="email" maxLength={160} /></Field>
         <details onInvalidCapture={event => {event.currentTarget.open = true;}}>
           <summary className="text-link">{t(["Optional Add-ons", "Layanan Tambahan Opsional"])}</summary>
           <div className="flight-fields">
-            {addOns.map(addOn => <Field key={addOn.id} label={t(addOn.label) + " · " + idr.format(addOn.price) + "/" + t(qtyLabels[addOn.unit])}>
-              <input type="number" min={0} max={addOn.unit === "pax" ? Number(transfer.passengers) : undefined} step={1} value={quantities[addOn.id] ?? "0"} onChange={event => {
-                const quantity = event.target.value;
+            {addOns.map(addOn => <Field key={addOn.id} label={t(addOn.label) + " · " + money(addOn.price) + "/" + t(qtyLabels[addOn.unit])}>
+              <input type="number" min={0} max={addOn.unit === "pax" ? passengers : undefined} step={1} value={quantities[addOn.id] ?? "0"} onChange={event => {
+                const input = event.target.value;
+                const quantity = addOn.unit === "pax" && Number(input) > passengers ? String(passengers) : input;
                 setQuantities(current => ({...current, [addOn.id]: quantity}));
               }} />
             </Field>)}
@@ -470,11 +488,13 @@ export function Booking({language, transfer, onChange, draftRef}: {language: Lan
         </details>
         <dl className="booking-estimate" aria-live="polite">
           {zone && <div><dt>{t(["Zone", "Zona"])}</dt><dd>{zone.id}</dd></div>}
-          {base !== undefined && <div><dt>{t(["Base Rate", "Tarif Dasar"])}</dt><dd>{idr.format(base)}</dd></div>}
-          {overtime > 0 && <div><dt>{t(["Overtime", "Jam Tambahan"])} · {overtimeHours} h</dt><dd>{idr.format(overtime)}</dd></div>}
-          {extras.map(addOn => <div key={addOn.id}><dt>{addOn.quantity} × {t(addOn.label)}</dt><dd>{idr.format(addOn.price * addOn.quantity)}</dd></div>)}
-          {extrasTotal > 0 && <div><dt>{t(["Add-ons Subtotal", "Subtotal Layanan Tambahan"])}</dt><dd>{idr.format(extrasTotal)}</dd></div>}
-          <div><dt>{t(["Estimated Total", "Estimasi Total"])}</dt><dd>{total === undefined ? t(labels.quote) : idr.format(total)}</dd></div>
+          {base !== undefined && <div><dt>{t(["Base Rate", "Tarif Dasar"])}</dt><dd>{money(base)}</dd></div>}
+          {overtime > 0 && <div><dt>{t(["Overtime", "Jam Tambahan"])} · {overtimeHours} h</dt><dd>{money(overtime)}</dd></div>}
+          {airportPickup && <div><dt>{t(meetAndGreet.label)}</dt><dd>{money(meetAndGreet.price)}</dd></div>}
+          {direct && <div><dt>{t(airportTransferCopy.includedCosts)}</dt><dd>{t(["Included", "Termasuk"])}</dd></div>}
+          {extras.map(addOn => <div key={addOn.id}><dt>{addOn.quantity} × {t(addOn.label)}</dt><dd>{money(addOn.price * addOn.quantity)}</dd></div>)}
+          <div><dt>{t(["Add-ons Subtotal", "Subtotal Layanan Tambahan"])}</dt><dd>{money(extrasTotal)}</dd></div>
+          <div><dt>{t(["Total Booking Price", "Total Harga Pemesanan"])}</dt><dd>{total === undefined ? t(labels.quote) : money(total)}</dd></div>
         </dl>
         <Field label={t(["Special Requests (optional)", "Catatan Khusus (opsional)"])}><textarea name="notes" rows={3} maxLength={500} /></Field>
         <label className="booking-consent"><input type="checkbox" required name="privacy_consent" />{t(["I agree to share these details with Tourisma Indofranc via WhatsApp.", "Saya setuju membagikan detail ini kepada Tourisma Indofranc melalui WhatsApp."])}</label>

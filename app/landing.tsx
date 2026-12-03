@@ -4,7 +4,12 @@ import Image from "next/image";
 import { ArrowLeft, ArrowRight, CarFront, Headset, MapPin, Menu, Quote, Star, Users } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { Booking, initialTransfer, labels, Modal, QuickBooking, TransferRoutes, whatsappHref, type BookingDraft, type Transfer } from "./booking";
-import { categories, company, faq, fleet, profile, reviews, seo, services, translate, type Category, type Copy, type Language } from "./data";
+import { airportTransferBenefits, airportTransferCopy, categories, company, faq, fleet, profile, reviews, seo, services, translate, type Category, type Copy, type Language } from "./data";
+import { fixedPriceVehicles, formatIdr, meetAndGreet, startingPrice } from "./transfer-pricing";
+
+function airportStartingCopy(language: Language) {
+  return translate(language, ["Airport Transfers from", "Airport Transfer Mulai"]) + " " + formatIdr(startingPrice("avanza"), language);
+}
 
 const navigation: {label: Copy; href: string}[] = [
   {label: ["Services", "Layanan"], href: "#services"},
@@ -73,8 +78,8 @@ function Hero({language, onContinue}: {language: Language; onContinue: (transfer
     <div className="backdrop"><Photo name="bali-coast" eager /></div>
     <div className="container hero-inner">
       <div data-reveal>
-        <h1>{t(["Discover Bali in", "Jelajahi Bali dengan"])}<br className="desktop-break" /> {t(["Comfort & Luxury", "Nyaman dan Mewah"])}</h1>
-        <p>{t(["Seamless airport transfers, private drivers and personalized journeys across Bali.", "Penjemputan bandara, pengemudi pribadi, dan perjalanan sesuai kebutuhan Anda di Bali."])}</p>
+        <h1>{t(airportTransferCopy.title)}</h1>
+        <p>{airportStartingCopy(language)} · {t(meetAndGreet.label)}<br />{t(airportTransferCopy.comfort)}</p>
       </div>
       <div className="hero-booking" data-reveal><QuickBooking language={language} onContinue={onContinue} /></div>
     </div>
@@ -146,7 +151,7 @@ function Experiences({language, category, onCategory}: {language: Language; cate
           <Photo name={item.photo!} sizes="(max-width: 639px) min(82vw, 360px), (max-width: 1023px) min(42vw, 360px), clamp(280px, 25.7vw, 380px)" />
           <div className="card-body"><h3>{t(item.title)}</h3><p className="service-subtitle">{t(item.subtitle)}</p>
             <div className="card-actions">
-              <WhatsAppLink className="text-link" service={t(item.title)}><small>{t(labels.quote)}</small><span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
+              <WhatsAppLink className="text-link" service={t(item.title)}><small>{item.id === "airport-transfer" ? t(["From", "Mulai"]) + " " + formatIdr(startingPrice("avanza"), language) : item.id === "meet-greet" ? t(["Included", "Termasuk"]) : t(labels.quote)}</small><span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
               <button type="button" className="button secondary" onClick={() => {setSelected(item); detail.current?.showModal();}}>{t(["View Details", "Lihat Detail"])}<span className="sr-only"> · {t(item.title)}</span></button>
             </div>
           </div>
@@ -165,6 +170,10 @@ function Experiences({language, category, onCategory}: {language: Language; cate
     </div>
     <Modal label={t(["Service details", "Detail layanan"])} dialogRef={detail} closeLabel={t(labels.close)}>{selected && <>
       <h2>{t(selected.title)}</h2><p>{t(selected.description)}</p>
+      {selected.id === "airport-transfer" && <>
+        <p>{airportStartingCopy(language)} · {t(meetAndGreet.label)}</p>
+        <ul className="detail-list">{airportTransferBenefits.map(benefit => <li key={benefit[0]}>{t(benefit)}</li>)}</ul>
+      </>}
       <WhatsAppLink className="button primary" service={t(selected.title)} onClick={() => detail.current?.close()}>{t(labels.quote)}</WhatsAppLink>
       {selected.id === "airport-transfer" && <WhatsAppLink className="text-link" service={t(["airport drop-off at Ngurah Rai", "pengantaran ke Bandara Ngurah Rai"])} onClick={() => detail.current?.close()}>{t(["Request an Airport Drop-off", "Minta Pengantaran ke Bandara"])}</WhatsAppLink>}
       {selected.id === "vip-concierge" && services.filter(item => !item.photo).map(item => <div className="concierge-detail" key={item.id}>
@@ -182,7 +191,7 @@ function AirportTransfer({language, transfer, onChange, draftRef}: {language: La
     <div className="container flight-inner">
       <div className="section-center flight-heading" data-reveal>
         <h2>{t(["Private Airport Transfers Across Bali", "Transfer Bandara Privat ke Seluruh Bali"])}</h2>
-        <p>{t(["Arrange a ride to or from Ngurah Rai International Airport, hire a car with a driver, or plan a private Bali tour.", "Atur perjalanan dari atau ke Bandara Internasional Ngurah Rai, sewa mobil dengan sopir, atau rencanakan tur privat Bali."])}</p>
+        <p>{t(airportTransferCopy.welcome)}<br />{t(airportTransferCopy.fixedPricing)} · {t(airportTransferCopy.includedCosts)}</p>
       </div>
       <div className="flight-grid">
         <div className="flight-booking"><Booking language={language} transfer={transfer} onChange={onChange} draftRef={draftRef} /></div>
@@ -196,9 +205,9 @@ function AirportTransfer({language, transfer, onChange, draftRef}: {language: La
 }
 
 const features = [
-  {title: ["Personalized Meet & Greet", "Penyambutan Personal"], body: ["Arrival assistance with a name sign and luggage support.", "Bantuan kedatangan dengan papan nama dan pendampingan bagasi."], icon: Users, photo: "why-meet-greet"},
-  {title: ["Comfortable Vehicles", "Kendaraan Nyaman"], body: ["Choose a vehicle to suit your group and luggage.", "Pilih kendaraan sesuai jumlah penumpang dan bagasi."], icon: CarFront},
-  {title: ["Professional Drivers", "Pengemudi Profesional"], body: ["Travel with a professional driver.", "Perjalanan bersama pengemudi profesional."], icon: Headset},
+  {title: ["Personalized Meet & Greet", "Penyambutan Personal"], body: airportTransferBenefits[0], icon: Users, photo: "why-meet-greet"},
+  {title: ["Comfortable Vehicles", "Kendaraan Nyaman"], body: airportTransferBenefits[4], icon: CarFront},
+  {title: ["Professional Drivers", "Pengemudi Profesional"], body: airportTransferBenefits[3], icon: Headset},
   {title: ["Flexible Journeys", "Perjalanan Fleksibel"], body: ["Arrange transfers and private trips around your plans.", "Atur transfer dan wisata privat sesuai rencana Anda."], icon: MapPin, photo: "why-flexible-journeys"},
 ] satisfies {title: Copy; body: Copy; icon: typeof MapPin; photo?: string}[];
 
@@ -322,7 +331,8 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
       </>}
       {detail === "fleet" && <>
         <p>{t(["Vehicle preferences are subject to confirmation. Share your passenger and luggage counts for a recommendation and quote.", "Pilihan kendaraan perlu dikonfirmasi. Informasikan jumlah penumpang dan koper untuk mendapatkan rekomendasi dan penawaran."])}</p>
-        <ul className="detail-list">{Object.entries(fleet).map(([id, name]) => <li key={id}>{id === "luggage-van" ? t(["Luggage Van", "Kendaraan Bagasi"]) : name}</li>)}</ul>
+        <ul className="detail-list">{fixedPriceVehicles.map(id => <li key={id}>{fleet[id]} · {t(["From", "Mulai"])} {formatIdr(startingPrice(id), language)}</li>)}</ul>
+        <WhatsAppLink className="text-link" service={t(["Luggage Van", "Kendaraan Bagasi"])} onClick={() => dialog.current?.close()}>{t(["Luggage Van · Request a Quote", "Kendaraan Bagasi · Minta Penawaran"])}</WhatsAppLink>
         <WhatsAppLink className="button primary" onClick={() => dialog.current?.close()}>{t(labels.book)}</WhatsAppLink>
       </>}
       {detail === "credits" && <>
