@@ -10,7 +10,7 @@ export const company = {
   tagline: "Excellence Beyond Borders",
   originalTagline: "Menghubungkan Indonesia ke Seluruh Dunia",
   area: "Bali, Indonesia",
-  whatsapp: "+62 87780867880",
+  whatsapp: "+62 877-8086-7880",
   whatsappUrl: "https://wa.me/6287780867880",
   email: "info@tourismaindofranc.com",
   website: "https://www.tourismaindofranc.com",

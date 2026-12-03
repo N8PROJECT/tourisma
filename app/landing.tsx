@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, CarFront, Headset, MapPin, Menu, Quote, Star, Users } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Booking, initialTransfer, labels, Modal, QuickBooking, TransferRoutes, type Transfer } from "./booking";
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { Booking, initialTransfer, labels, Modal, QuickBooking, TransferRoutes, whatsappHref, type BookingDraft, type Transfer } from "./booking";
 import { categories, company, faq, fleet, profile, reviews, seo, services, translate, type Category, type Copy, type Language } from "./data";
 
 const navigation: {label: Copy; href: string}[] = [
@@ -13,6 +13,16 @@ const navigation: {label: Copy; href: string}[] = [
   ...(reviews.length ? [{label: ["Reviews", "Ulasan"] as Copy, href: "#reviews"}] : []),
   {label: ["Contact", "Kontak"], href: "#contact"},
 ];
+
+const WhatsAppContext = createContext<BookingDraft>(() => company.whatsappUrl);
+
+function WhatsAppLink({service, onClick, ...props}: Omit<ComponentProps<"a">, "href" | "target" | "rel"> & {service?: string}) {
+  const getWhatsAppUrl = useContext(WhatsAppContext);
+  return <a {...props} href={company.whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={event => {
+    event.currentTarget.href = getWhatsAppUrl(service);
+    onClick?.(event);
+  }} />;
+}
 
 function Photo({name, alt = "", sizes = "100vw", eager = false}: {name: string; alt?: string; sizes?: string; eager?: boolean}) {
   return <Image src={`/images/${name}.webp`} alt={alt} fill sizes={sizes} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} />;
@@ -43,14 +53,15 @@ function Header({language, onLanguage}: {language: Language; onLanguage: (value:
         {navigation.map(({label, href}) => <a key={href} href={href}>{t(label)}</a>)}
       </nav>
       <div className="header-actions">
-        <a className="button primary desktop-cta" href="#booking">{t(labels.findDestination)}</a>
+        <WhatsAppLink className="button primary desktop-cta">{t(labels.whatsapp)}</WhatsAppLink>
         <button className="button language-toggle" type="button" lang={language === "en" ? "id" : "en"} aria-label={language === "en" ? "Pilih Bahasa Indonesia" : "Switch to English"} onClick={() => onLanguage(language === "en" ? "id" : "en")}>{language === "en" ? "ID" : "EN"}</button>
         <button className="icon menu" aria-label={t(["Open menu", "Buka menu"])} aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}><Menu size={22} /></button>
       </div>
     </div>
     <Modal label={t(["Navigation menu", "Menu navigasi"])} dialogRef={drawer} closeLabel={t(labels.close)}>
       <nav aria-label={t(["Mobile navigation", "Navigasi seluler"])} className="drawer-nav">
-        {[...navigation, {label: labels.findDestination, href: "#booking"}].map(({label, href}) => <a key={href} href={href} onClick={() => drawer.current?.close()}>{t(label)}</a>)}
+        {navigation.map(({label, href}) => <a key={href} href={href} onClick={() => drawer.current?.close()}>{t(label)}</a>)}
+        <WhatsAppLink onClick={() => drawer.current?.close()}>{t(labels.whatsapp)}</WhatsAppLink>
       </nav>
     </Modal>
   </header>;
@@ -73,7 +84,6 @@ function Hero({language, onContinue}: {language: Language; onContinue: (transfer
 function Experiences({language, category, onCategory}: {language: Language; category: Category; onCategory: (category: Category) => void}) {
   const t = (copy: Copy) => translate(language, copy);
   const items = services.filter(item => item.photo && (category === "all" || item.categories.includes(category)));
-  const quoteUrl = (service: typeof services[number]) => company.whatsappUrl + "?text=" + encodeURIComponent(t(["Hello, I’d like a quote for ", "Halo, saya ingin meminta penawaran untuk "]) + t(service.title));
   const track = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState<typeof services[number] | null>(null);
@@ -136,8 +146,8 @@ function Experiences({language, category, onCategory}: {language: Language; cate
           <Photo name={item.photo!} sizes="(max-width: 639px) min(82vw, 360px), (max-width: 1023px) min(42vw, 360px), clamp(280px, 25.7vw, 380px)" />
           <div className="card-body"><h3>{t(item.title)}</h3><p className="service-subtitle">{t(item.subtitle)}</p>
             <div className="card-actions">
-              <small>{t(labels.quote)}</small>
-              <button className="button secondary" onClick={() => {setSelected(item); detail.current?.showModal();}}>{t(["View Details", "Lihat Detail"])}<span className="sr-only"> · {t(item.title)}</span></button>
+              <button type="button" className="text-link" onClick={() => {setSelected(item); detail.current?.showModal();}}>{t(["View Details", "Lihat Detail"])}<span className="sr-only"> · {t(item.title)}</span></button>
+              <WhatsAppLink className="button secondary" service={t(item.title)}>{t(labels.whatsapp)}<span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
             </div>
           </div>
         </article>)}
@@ -145,7 +155,7 @@ function Experiences({language, category, onCategory}: {language: Language; cate
     </div>
     <div className="container" data-reveal>
       <div className="carousel-controls">
-        <a className="text-link" href="#booking">{t(labels.book)}</a>
+        <WhatsAppLink className="text-link">{t(labels.whatsapp)}</WhatsAppLink>
         <div className="arrows">
           <button className="icon" aria-label={t(["Previous service", "Layanan sebelumnya"])} disabled={carousel.start} onClick={() => move(-1)}><ArrowLeft size={19} /></button>
           <button className="icon filled" aria-label={t(["Next service", "Layanan berikutnya"])} disabled={carousel.end} onClick={() => move(1)}><ArrowRight size={19} /></button>
@@ -155,17 +165,17 @@ function Experiences({language, category, onCategory}: {language: Language; cate
     </div>
     <Modal label={t(["Service details", "Detail layanan"])} dialogRef={detail} closeLabel={t(labels.close)}>{selected && <>
       <h2>{t(selected.title)}</h2><p>{t(selected.description)}</p>
-      <a className="button primary" href={selected.id === "airport-transfer" || selected.id === "meet-greet" ? "#booking" : quoteUrl(selected)} onClick={() => detail.current?.close()}>{t(labels.quote)}</a>
-      {selected.id === "airport-transfer" && <a className="text-link" href={company.whatsappUrl + "?text=" + encodeURIComponent(t(["Hello, I’d like a quote for a drop-off at Ngurah Rai Airport.", "Halo, saya ingin meminta penawaran untuk pengantaran ke Bandara Ngurah Rai."]))}>{t(["Request an Airport Drop-off", "Minta Pengantaran ke Bandara"])}</a>}
+      <WhatsAppLink className="button primary" service={t(selected.title)} onClick={() => detail.current?.close()}>{t(labels.whatsapp)}</WhatsAppLink>
+      {selected.id === "airport-transfer" && <WhatsAppLink className="text-link" service={t(["airport drop-off at Ngurah Rai", "pengantaran ke Bandara Ngurah Rai"])} onClick={() => detail.current?.close()}>{t(["Request an Airport Drop-off", "Minta Pengantaran ke Bandara"])}</WhatsAppLink>}
       {selected.id === "vip-concierge" && services.filter(item => !item.photo).map(item => <div className="concierge-detail" key={item.id}>
         <h3>{t(item.title)}</h3><p>{t(item.description)}</p>
-        <a className="text-link" href={quoteUrl(item)}>{t(labels.quote)}<span className="sr-only"> · {t(item.title)}</span></a>
+        <WhatsAppLink className="text-link" service={t(item.title)} onClick={() => detail.current?.close()}>{t(labels.whatsapp)}<span className="sr-only"> · {t(item.title)}</span></WhatsAppLink>
       </div>)}
     </>}</Modal>
   </section>;
 }
 
-function AirportTransfer({language, transfer, onChange}: {language: Language; transfer: Transfer; onChange: (values: Partial<Transfer>) => void}) {
+function AirportTransfer({language, transfer, onChange, draftRef}: {language: Language; transfer: Transfer; onChange: (values: Partial<Transfer>) => void; draftRef: RefObject<BookingDraft | null>}) {
   const t = (copy: Copy) => translate(language, copy);
   return <section className="flight photo-section" id="airport-transfer">
     <div className="backdrop"><Photo name="bali-transfer" /></div>
@@ -175,7 +185,7 @@ function AirportTransfer({language, transfer, onChange}: {language: Language; tr
         <p>{t(["Arrange a ride to or from Ngurah Rai International Airport, hire a car with a driver, or plan a private Bali tour.", "Atur perjalanan dari atau ke Bandara Internasional Ngurah Rai, sewa mobil dengan sopir, atau rencanakan tur privat Bali."])}</p>
       </div>
       <div className="flight-grid">
-        <div className="flight-booking"><Booking language={language} transfer={transfer} onChange={onChange} /></div>
+        <div className="flight-booking"><Booking language={language} transfer={transfer} onChange={onChange} draftRef={draftRef} /></div>
         <div className="flight-routes"><TransferRoutes language={language} destination={transfer.trip === "airport_pickup" ? transfer.destination : ""} vehicle={transfer.trip === "airport_pickup" ? transfer.vehicle : ""} onSelect={destination => {
           onChange(transfer.trip === "airport_pickup" ? {destination} : {destination, trip: "airport_pickup", flight: "", time: ""});
           document.getElementById("booking-passengers")?.focus();
@@ -281,11 +291,11 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
             <a href="#about" onClick={event => openDetail(event, "about")}>{t(footerDetails.about)}</a>
             <a href="#booking" onClick={event => openDetail(event, "fleet")}>{t(footerDetails.fleet)}</a>
             <a href="#booking">{t(["Destinations", "Destinasi"])}</a>
-            <a href="#contact">{t(["Contact", "Kontak"])}</a>
+            <WhatsAppLink>{t(["Contact", "Kontak"])}</WhatsAppLink>
             <a href="#faq">FAQ</a>
           </div>
           <div><h3>{t(["Contact", "Kontak"])}</h3>
-            <a href={company.whatsappUrl} aria-label={"WhatsApp " + company.whatsapp}>{company.whatsapp}</a>
+            <WhatsAppLink aria-label={"WhatsApp " + company.whatsapp}>{company.whatsapp}</WhatsAppLink>
             <a href={"mailto:" + company.email}>{company.email}</a>
             <p className="footer-location">{company.area}</p>
             <a href="#contact" onClick={event => openDetail(event, "credits")}>{t(footerDetails.credits)}</a>
@@ -305,15 +315,14 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
         {language === "id" && <p>{company.originalTagline}</p>}
         <a className="text-link" href={company.website}>tourismaindofranc.com</a>
         <div className="detail-links">
-          <a className="button primary" href="#booking" onClick={() => dialog.current?.close()}>{t(["Book Now", "Pesan Sekarang"])}</a>
+          <WhatsAppLink className="button primary" onClick={() => dialog.current?.close()}>{t(labels.whatsapp)}</WhatsAppLink>
           <button className="text-link" type="button" onClick={() => setDetail("fleet")}>{t(["Explore Our Fleet", "Lihat Armada"])}</button>
-          <a className="text-link" href="#contact" onClick={() => dialog.current?.close()}>{t(["Contact Us", "Hubungi Kami"])}</a>
         </div>
       </>}
       {detail === "fleet" && <>
         <p>{t(["Vehicle preferences are subject to confirmation. Share your passenger and luggage counts for a recommendation and quote.", "Pilihan kendaraan perlu dikonfirmasi. Informasikan jumlah penumpang dan koper untuk mendapatkan rekomendasi dan penawaran."])}</p>
         <ul className="detail-list">{Object.entries(fleet).map(([id, name]) => <li key={id}>{id === "luggage-van" ? t(["Luggage Van", "Kendaraan Bagasi"]) : name}</li>)}</ul>
-        <a className="button primary" href="#booking" onClick={() => dialog.current?.close()}>{t(labels.book)}</a>
+        <WhatsAppLink className="button primary" onClick={() => dialog.current?.close()}>{t(labels.whatsapp)}</WhatsAppLink>
       </>}
       {detail === "credits" && <>
         <p>{t(["Illustrative photographs from Wikimedia Commons and Unsplash. Images were resized and converted to WebP.", "Foto ilustrasi dari Wikimedia Commons dan Unsplash. Ukuran foto disesuaikan dan formatnya diubah ke WebP."])}</p>
@@ -326,27 +335,30 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
   </footer>;
 }
 
-function TripContent({language, children}: {language: Language; children: ReactNode}) {
+function TripContent({language, children, draftRef}: {language: Language; children: ReactNode; draftRef: RefObject<BookingDraft | null>}) {
   const [transfer, setTransfer] = useState(initialTransfer);
+  const getWhatsAppUrl = useContext(WhatsAppContext);
   function changeTransfer(values: Partial<Transfer>) {
     setTransfer(current => ({...current, ...values}));
   }
-  function goToBooking(values: Partial<Transfer>) {
-    changeTransfer(values);
-    const booking = document.getElementById("booking");
-    booking?.scrollIntoView();
-    booking?.querySelector("select")?.focus({preventScroll: true});
+  function contactTourisma({name, date, vehicle}: Partial<Transfer>) {
+    changeTransfer({...name && {name}, ...date && {date}, ...vehicle && {vehicle}});
+    window.open(getWhatsAppUrl(undefined, true), "_blank", "noopener,noreferrer");
   }
   return <>
-    <Hero language={language} onContinue={goToBooking} />
+    <Hero language={language} onContinue={contactTourisma} />
     {children}
-    <AirportTransfer language={language} transfer={transfer} onChange={changeTransfer} />
+    <AirportTransfer language={language} transfer={transfer} onChange={changeTransfer} draftRef={draftRef} />
   </>;
 }
 
 export default function LandingPage({initialLanguage}: {initialLanguage: Language}) {
   const [language, setLanguage] = useState(initialLanguage);
   const [category, setCategory] = useState<Category>("all");
+  const draftRef = useRef<BookingDraft>(null);
+  function getWhatsAppUrl(service?: string, fromHero?: boolean) {
+    return draftRef.current?.(service, fromHero) ?? whatsappHref(language, [], service);
+  }
   function changeLanguage(value: Language) {
     const url = new URL(window.location.href);
     if (value === "id") url.searchParams.set("lang", "id");
@@ -371,10 +383,10 @@ export default function LandingPage({initialLanguage}: {initialLanguage: Languag
     return () => observer.disconnect();
   }, []);
 
-  return <>
+  return <WhatsAppContext value={getWhatsAppUrl}>
     <Header language={language} onLanguage={changeLanguage} />
     <main id="main" lang={language}>
-      <TripContent language={language}>
+      <TripContent language={language} draftRef={draftRef}>
         <Experiences language={language} category={category} onCategory={setCategory} />
       </TripContent>
       <Benefits language={language} />
@@ -382,5 +394,5 @@ export default function LandingPage({initialLanguage}: {initialLanguage: Languag
       <FrequentlyAskedQuestions language={language} />
     </main>
     <Footer language={language} onCategory={setCategory} />
-  </>;
+  </WhatsAppContext>;
 }
