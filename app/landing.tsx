@@ -33,6 +33,13 @@ function Photo({name, alt = "", sizes = "100vw", eager = false}: {name: string; 
   return <Image src={`/images/${name}.webp`} alt={alt} fill sizes={sizes} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} draggable={false} />;
 }
 
+function Logo({footer = false}: {footer?: boolean}) {
+  const size = footer ? 104 : 60;
+  return <a className="site-logo" href="#home">
+    <Image src="/images/logo.png" alt="Tourisma IndoFranc" width={size} height={size} loading={footer ? "lazy" : "eager"} />
+  </a>;
+}
+
 function Header({language, onLanguage}: {language: Language; onLanguage: (value: Language) => void}) {
   const t = (copy: Copy) => translate(language, copy);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -53,7 +60,7 @@ function Header({language, onLanguage}: {language: Language; onLanguage: (value:
   return <header className={scrolled ? "header glass" : "header"}>
     <a className="skip" href="#main">{t(["Skip to content", "Lewati ke konten"])}</a>
     <div className="header-inner">
-      <a className="wordmark" href="#home">TOURISMA INDOFRANC</a>
+      <Logo />
       <nav aria-label={t(["Main navigation", "Navigasi utama"])} className="desktop-nav">
         {navigation.map(({label, href}) => <a key={href} href={href}>{t(label)}</a>)}
       </nav>
@@ -515,7 +522,7 @@ function Footer({language, onCategory}: {language: Language; onCategory: (catego
     <div className="container">
       <div className="footer-panel" data-reveal>
         <div className="footer-grid">
-          <div className="footer-brand"><a className="wordmark" href="#home">TOURISMA INDOFRANC</a><p>{t(["Airport transfers, private transportation and personalized travel services in Bali, Indonesia.", "Transfer bandara, transportasi pribadi dan layanan perjalanan personal di Bali, Indonesia."])}</p></div>
+          <div className="footer-brand"><Logo footer /><p>{t(["Airport transfers, private transportation and personalized travel services in Bali, Indonesia.", "Transfer bandara, transportasi pribadi dan layanan perjalanan personal di Bali, Indonesia."])}</p></div>
           <div><h3>{t(["Services", "Layanan"])}</h3>
             {(["airport", "driver", "luxury", "concierge"] as const).map(category => <a href="#services" key={category} onClick={() => onCategory(category)}>{t(category === "concierge" ? ["VIP Concierge", "Concierge VIP"] : category === "luxury" ? ["Luxury Vehicle", "Kendaraan Premium"] : categories[category])}</a>)}
           </div>
